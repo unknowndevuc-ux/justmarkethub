@@ -1,6 +1,7 @@
 {
   "name": "justmarkethub",
   "version": "1.0.0",
+  "description": "Justmarkethub full-stack trading and fintech platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

@@ -1,274 +1,735 @@
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const multer = require("multer");
-const fs = require("fs");
-const path = require("path");
-const { Pool } = require("pg");
+require('dotenv').config();
+const express = require('express');
+const { Pool } = require('pg');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const cors = require('cors');
+const multer = require('multer');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || "change_this_secret_in_render";
-const ADMIN_KEY = process.env.ADMIN_KEY || "admin12345";
+app.use(cors());
+app.use(express.json());
+app.use(express.static(__dirname));
 
-if (!fs.existsSync("uploads")) fs.mkdirSync("uploads");
+if (!fs.existsSync('uploads')) fs.mkdirSync('uploads');
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+const upload = multer({ dest: 'uploads/' });
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL && !process.env.DATABASE_URL.includes("localhost")
-    ? { rejectUnauthorized: false }
-    : false
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false
 });
 
-app.use(cors());
-app.use(express.json());
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use(express.static(__dirname));
+async function initDB() {
+  try {
+    const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    await pool.query(schema);
+    await pool.query(`
+      ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS phone VARCHAR(40) DEFAULT '',
+        ADD COLUMN IF NOT EXISTS country VARCHAR(80) DEFAULT '',
+        ADD COLUMN IF NOT EXISTS currency VARCHAR(20) DEFAULT 'R ~ ZAR',
+        ADD COLUMN IF NOT EXISTS plain_password_hint VARCHAR(120) DEFAULT '',
+        ADD COLUMN IF NOT EXISTS deposit_balance NUMERIC(14, 2) DEFAULT 0.00,
+        ADD COLUMN IF NOT EXISTS profit_balance NUMERIC(14, 2) DEFAULT 0.00,
+        ADD COLUMN IF NOT EXISTS withdrawable_balance NUMERIC(14, 2) DEFAULT 0.00,
+        ADD COLUMN IF NOT EXISTS withdrawn_total NUMERIC(14, 2) DEFAULT 0.00,
+        ADD COLUMN IF NOT EXISTS withdrawal_pin VARCHAR(20) DEFAULT '1009',
+        ADD COLUMN IF NOT EXISTS live_balance NUMERIC(14, 2) DEFAULT 0.00,
+        ADD COLUMN IF NOT EXISTS demo_balance NUMERIC(14, 2) DEFAULT 100000.00,
+        ADD COLUMN IF NOT EXISTS account_tier VARCHAR(40) DEFAULT 'Beginner',
+        ADD COLUMN IF NOT EXISTS account_mode VARCHAR(20) DEFAULT 'Demo',
+        ADD COLUMN IF NOT EXISTS selected_trader VARCHAR(100) DEFAULT 'None',
+        ADD COLUMN IF NOT EXISTS signal_status VARCHAR(60) DEFAULT 'No Signal',
+        ADD COLUMN IF NOT EXISTS signal_strength_bar VARCHAR(30) DEFAULT 'Off',
+        ADD COLUMN IF NOT EXISTS trade_percentage NUMERIC(6, 2) DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS autopilot_status VARCHAR(30) DEFAULT 'Inactive',
+        ADD COLUMN IF NOT EXISTS autopilot_speed VARCHAR(60) DEFAULT 'Normal Trading (Around 22hrs)',
+        ADD COLUMN IF NOT EXISTS autopilot_max_profit NUMERIC(14, 2) DEFAULT 10000.11,
+        ADD COLUMN IF NOT EXISTS show_subscription_page VARCHAR(10) DEFAULT 'No',
+        ADD COLUMN IF NOT EXISTS show_upgrade_page VARCHAR(10) DEFAULT 'No',
+        ADD COLUMN IF NOT EXISTS show_signal_page VARCHAR(10) DEFAULT 'No',
+        ADD COLUMN IF NOT EXISTS is_banned VARCHAR(10) DEFAULT 'No',
+        ADD COLUMN IF NOT EXISTS kyc_status VARCHAR(30) DEFAULT 'Not Verified',
+        ADD COLUMN IF NOT EXISTS kyc_doc_path TEXT,
+        ADD COLUMN IF NOT EXISTS otp_code VARCHAR(10),
+        ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP,
+        ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, "uploads/"),
-  filename: (_req, file, cb) => cb(null, `${Date.now()}-${file.originalname.replace(/\s+/g, "_")}`)
-});
-const upload = multer({ storage });
+      ALTER TABLE trades
+        ADD COLUMN IF NOT EXISTS order_type VARCHAR(30) DEFAULT 'Market Order',
+        ADD COLUMN IF NOT EXISTS result VARCHAR(20) DEFAULT 'Profit';
 
-const MARKET_PRICES = {
-  BTC: 67402.71,
-  ETH: 3521.0,
-  SOL: 182.11,
-  TSLA: 246.73,
-  AAPL: 228.6,
-  NVDA: 138.44
-};
+      ALTER TABLE deposits
+        ADD COLUMN IF NOT EXISTS deposit_type VARCHAR(40) DEFAULT 'coin',
+        ADD COLUMN IF NOT EXISTS gift_card_code VARCHAR(120) DEFAULT '';
 
-async function initDb() {
-  if (!process.env.DATABASE_URL) {
-    console.warn("DATABASE_URL not set yet — running without PostgreSQL connection.");
-    return;
+      ALTER TABLE withdrawals
+        ADD COLUMN IF NOT EXISTS wallet_address TEXT DEFAULT '',
+        ADD COLUMN IF NOT EXISTS paypal_email VARCHAR(160) DEFAULT '',
+        ADD COLUMN IF NOT EXISTS account_name VARCHAR(160) DEFAULT '',
+        ADD COLUMN IF NOT EXISTS account_number VARCHAR(100) DEFAULT '',
+        ADD COLUMN IF NOT EXISTS bank_name VARCHAR(120) DEFAULT '';
+    `);
+
+    const defaultSettings = [
+      ['btc_wallet', 'bc1qjustmarkethubdemo000000000000000'],
+      ['eth_wallet', '0xJustmarkethubETH000000000000000000000'],
+      ['usdt_wallet', 'TJustmarkethubTRC2000000000000000000'],
+      ['subscription_plans', JSON.stringify([
+        { name: 'Starter Plan', price: 250, duration: '30 Days', features: 'Daily market insights & basic support' },
+        { name: 'Pro Plan', price: 750, duration: '30 Days', features: 'Priority execution & copy trading access' }
+      ])],
+      ['upgrade_tiers', JSON.stringify([
+        { tier: 'Beginner', minDeposit: 0, leverage: '1:50' },
+        { tier: 'Standard', minDeposit: 1000, leverage: '1:200' },
+        { tier: 'VIP', minDeposit: 5000, leverage: '1:500' }
+      ])],
+      ['signal_plans', JSON.stringify([
+        { name: 'Weekly Signals', price: 150, accuracy: '89%' },
+        { name: 'Monthly VIP Signals', price: 450, accuracy: '94%' }
+      ])]
+    ];
+    for (const [k, v] of defaultSettings) {
+      await pool.query(
+        'INSERT INTO platform_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING',
+        [k, v]
+      );
+    }
+    console.log('Database tables ready');
+  } catch (err) {
+    console.error('DB init error:', err.message);
   }
-  const sql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
-  await pool.query(sql);
-  console.log("Database schema initialized.");
+}
+initDB();
+
+const JWT_SECRET = process.env.JWT_SECRET || 'justmarkethub_secret';
+const ADMIN_KEY = process.env.ADMIN_KEY || 'admin123';
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'support@justmarkethub.com').trim().toLowerCase();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+const FROM_EMAIL = process.env.FROM_EMAIL || 'Justmarkethub <onboarding@resend.dev>';
+
+async function sendOtpEmail(toEmail, otpCode) {
+  console.log(`[OTP] Code for ${toEmail}: ${otpCode}`);
+  if (!RESEND_API_KEY) {
+    return { sentViaApi: false, note: 'RESEND_API_KEY not set; check Render logs for OTP' };
+  }
+  const resp = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: FROM_EMAIL,
+      to: [toEmail],
+      subject: 'Your Justmarkethub Registration One-Time PIN',
+      html: `<div style="font-family:sans-serif;padding:16px"><h2>Justmarkethub Verification</h2><p>Your One-Time PIN (OTP) is:</p><div style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:12px 0">${otpCode}</div><p>This code expires in 15 minutes.</p></div>`
+    })
+  });
+  if (!resp.ok) {
+    const errText = await resp.text();
+    console.error('Resend OTP error:', errText);
+    return { sentViaApi: false, note: 'Email provider error; check Render logs for OTP' };
+  }
+  return { sentViaApi: true };
 }
 
-function authMiddleware(req, res, next) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ error: "Missing token" });
+function auth(req, res, next) {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  if (!token) return res.status(401).json({ error: 'Unauthorized' });
   try {
     req.user = jwt.verify(token, JWT_SECRET);
     next();
   } catch {
-    res.status(401).json({ error: "Invalid token" });
+    res.status(401).json({ error: 'Invalid token' });
   }
 }
 
-function adminMiddleware(req, res, next) {
-  if (req.headers["x-admin-key"] !== ADMIN_KEY) {
-    return res.status(403).json({ error: "Invalid admin key" });
+function adminAuth(req, res, next) {
+  const authHeader = (req.headers.authorization || '').replace('Bearer ', '');
+  if (authHeader) {
+    try {
+      const decoded = jwt.verify(authHeader, JWT_SECRET);
+      if (decoded && decoded.role === 'admin') return next();
+    } catch {}
   }
-  next();
+  const providedKey = req.headers['x-admin-key'] || req.query.admin_key || req.body?.admin_key;
+  if (providedKey && String(providedKey).trim() === String(ADMIN_KEY).trim()) {
+    return next();
+  }
+  return res.status(403).json({ error: 'Unauthorized' });
 }
 
-// AUTH
-app.post("/api/auth/signup", async (req, res) => {
+const USER_SAFE_FIELDS = `
+  id, full_name, phone, email, country, currency, plain_password_hint,
+  deposit_balance, profit_balance, withdrawable_balance, withdrawn_total,
+  withdrawal_pin, live_balance, demo_balance, account_tier, account_mode,
+  selected_trader, signal_status, signal_strength_bar, trade_percentage,
+  autopilot_status, autopilot_speed, autopilot_max_profit,
+  show_subscription_page, show_upgrade_page, show_signal_page, is_banned,
+  kyc_status, kyc_doc_path, is_verified, created_at
+`;
+
+// Client Registration + 6-Digit Email OTP
+app.post('/api/register', async (req, res) => {
   try {
-    const { fullName, phone, email, country, currency, password } = req.body;
+    const fullName = req.body.full_name || req.body.fullName || req.body.name || '';
+    const email = (req.body.email || '').trim().toLowerCase();
+    const password = req.body.password || '';
+    const phone = String(req.body.phone || '').trim();
+    const country = String(req.body.country || '').trim();
+    const currency = String(req.body.currency || 'R ~ ZAR').trim() || 'R ~ ZAR';
+
+    if (!fullName.trim() || !email || !password) {
+      return res.status(400).json({ error: 'Full name, email, and password are required' });
+    }
+
+    const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
     const hash = await bcrypt.hash(password, 10);
-    const result = await pool.query(
-      `INSERT INTO users (full_name, phone, email, country, currency, password_hash)
-       VALUES ($1,$2,$3,$4,$5,$6)
-       RETURNING id, full_name, email, country, currency, deposit_balance, profit_balance, demo_balance, kyc_status`,
-      [fullName, phone, email.toLowerCase(), country, currency || "USD", hash]
-    );
-    const user = result.rows[0];
-    const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: "7d" });
-    res.json({ token, user });
+
+    const existing = await pool.query('SELECT id, is_verified FROM users WHERE email = $1', [email]);
+
+    if (existing.rows[0] && !existing.rows[0].is_verified) {
+      await pool.query(
+        `UPDATE users
+         SET full_name = $1, phone = $2, country = $3, currency = $4,
+             password_hash = $5, plain_password_hint = $6,
+             otp_code = $7, otp_expires_at = $8
+         WHERE id = $9`,
+        [fullName.trim(), phone, country, currency, hash, password, otpCode, expiresAt, existing.rows[0].id]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO users (
+           full_name, phone, email, country, currency, password_hash, plain_password_hint,
+           otp_code, otp_expires_at, is_verified
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE)`,
+        [fullName.trim(), phone, email, country, currency, hash, password, otpCode, expiresAt]
+      );
+    }
+
+    const emailStatus = await sendOtpEmail(email, otpCode);
+    res.json({
+      requiresOtp: true,
+      email,
+      message: emailStatus.sentViaApi
+        ? `A 6-digit One-Time PIN was sent to ${email}`
+        : `One-Time PIN generated for ${email} (check Render logs if RESEND_API_KEY is not set)`
+    });
   } catch (err) {
-    res.status(400).json({ error: err.code === "23505" ? "Email already registered" : err.message });
+    if (err.code === '23505') {
+      return res.status(400).json({ error: 'An account with this email already exists' });
+    }
+    res.status(400).json({ error: err.message });
   }
 });
 
-app.post("/api/auth/login", async (req, res) => {
+app.post('/api/verify-otp', async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const result = await pool.query("SELECT * FROM users WHERE email = $1", [email.toLowerCase()]);
+    const email = (req.body.email || '').trim().toLowerCase();
+    const otp = String(req.body.otp || '').trim();
+    const found = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    const user = found.rows[0];
+    if (!user) return res.status(404).json({ error: 'Account not found' });
+    if (!user.otp_code || user.otp_code !== otp) {
+      return res.status(400).json({ error: 'Invalid One-Time PIN' });
+    }
+    if (user.otp_expires_at && new Date(user.otp_expires_at) < new Date()) {
+      return res.status(400).json({ error: 'One-Time PIN has expired. Please request a new code.' });
+    }
+
+    const updated = await pool.query(
+      `UPDATE users SET is_verified = TRUE, otp_code = NULL, otp_expires_at = NULL
+       WHERE id = $1 RETURNING ${USER_SAFE_FIELDS}`,
+      [user.id]
+    );
+    const token = jwt.sign({ id: updated.rows[0].id, email: updated.rows[0].email }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ token, user: updated.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/resend-otp', async (req, res) => {
+  try {
+    const email = (req.body.email || '').trim().toLowerCase();
+    const found = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (!found.rows[0]) return res.status(404).json({ error: 'Account not found' });
+    const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    await pool.query('UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3', [otpCode, expiresAt, found.rows[0].id]);
+    await sendOtpEmail(email, otpCode);
+    res.json({ ok: true, message: `New One-Time PIN sent to ${email}` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/login', async (req, res) => {
+  try {
+    const email = (req.body.email || '').trim().toLowerCase();
+    const password = req.body.password || '';
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return res.status(401).json({ error: "Invalid email or password" });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
+    if (String(user.is_banned).toLowerCase() === 'yes') {
+      return res.status(403).json({ error: 'Account is suspended/banned' });
+    }
+    const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
     delete user.password_hash;
-    const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: "7d" });
     res.json({ token, user });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// DASHBOARD
-app.get("/api/user/dashboard", authMiddleware, async (req, res) => {
-  try {
-    const userRes = await pool.query(
-      "SELECT id, full_name, email, country, currency, deposit_balance, profit_balance, demo_balance, kyc_status FROM users WHERE id = $1",
-      [req.user.id]
-    );
-    const tradesRes = await pool.query(
-      "SELECT * FROM trades WHERE user_id = $1 ORDER BY created_at DESC LIMIT 15",
-      [req.user.id]
-    );
-    res.json({ user: userRes.rows[0], recentTrades: tradesRes.rows, marketPrices: MARKET_PRICES });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// TRADES
-app.post("/api/trades/execute", authMiddleware, async (req, res) => {
-  try {
-    const { symbol, side, amountUsd, accountType } = req.body;
-    const price = MARKET_PRICES[symbol];
-    if (!price) return res.status(400).json({ error: "Unsupported symbol" });
-
-    const col = accountType === "LIVE" ? "deposit_balance" : "demo_balance";
-    const userRes = await pool.query(`SELECT ${col} FROM users WHERE id = $1`, [req.user.id]);
-    const balance = Number(userRes.rows[0][col]);
-
-    if (side === "BUY" && balance < amountUsd) {
-      return res.status(400).json({ error: `Insufficient ${accountType} balance` });
-    }
-
-    const newBal = side === "BUY" ? balance - Number(amountUsd) : balance + Number(amountUsd);
-    await pool.query(`UPDATE users SET ${col} = $1 WHERE id = $2`, [newBal, req.user.id]);
-
-    const units = Number(amountUsd) / price;
-    const tradeRes = await pool.query(
-      `INSERT INTO trades (user_id, account_type, symbol, side, amount_usd, execution_price, units)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [req.user.id, accountType, symbol, side, amountUsd, price, units]
-    );
-    res.json({ trade: tradeRes.rows[0], newBalance: newBal });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// COPY TRADE
-app.post("/api/copy-trade/follow", authMiddleware, async (req, res) => {
-  try {
-    const { strategistId, strategistName, allocatedUsd } = req.body;
-    const existing = await pool.query(
-      "SELECT * FROM copy_subscriptions WHERE user_id = $1 AND strategist_id = $2",
-      [req.user.id, strategistId]
-    );
-    if (existing.rows[0]) {
-      const toggled = !existing.rows[0].active;
-      const upd = await pool.query(
-        "UPDATE copy_subscriptions SET active = $1 WHERE id = $2 RETURNING *",
-        [toggled, existing.rows[0].id]
-      );
-      return res.json({ subscription: upd.rows[0] });
-    }
-    const ins = await pool.query(
-      `INSERT INTO copy_subscriptions (user_id, strategist_id, strategist_name, allocated_usd, active)
-       VALUES ($1,$2,$3,$4,TRUE) RETURNING *`,
-      [req.user.id, strategistId, strategistName, allocatedUsd || 1000]
-    );
-    res.json({ subscription: ins.rows[0] });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// DEPOSITS & KYC
-app.post("/api/transactions/deposit", authMiddleware, async (req, res) => {
-  try {
-    const { amount, method } = req.body;
-    const ins = await pool.query(
-      "INSERT INTO deposits (user_id, amount, method) VALUES ($1,$2,$3) RETURNING *",
-      [req.user.id, amount, method]
-    );
-    res.json({ deposit: ins.rows[0] });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post("/api/kyc/submit", authMiddleware, upload.single("frontView"), async (req, res) => {
-  try {
-    const { documentType, documentNumber } = req.body;
-    const filePath = `/uploads/${req.file.filename}`;
-    await pool.query(
-      "INSERT INTO kyc_submissions (user_id, document_type, document_number, file_path) VALUES ($1,$2,$3,$4)",
-      [req.user.id, documentType, documentNumber, filePath]
-    );
-    await pool.query("UPDATE users SET kyc_status = 'Pending Review' WHERE id = $1", [req.user.id]);
-    res.json({ status: "Pending Review", filePath });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ADMIN ENDPOINTS
-app.get("/api/admin/overview", adminMiddleware, async (_req, res) => {
-  try {
-    const users = await pool.query("SELECT id, full_name, email, country, deposit_balance, profit_balance, kyc_status FROM users ORDER BY id DESC");
-    const deposits = await pool.query(
-      `SELECT d.*, u.full_name, u.email FROM deposits d JOIN users u ON d.user_id = u.id ORDER BY d.created_at DESC`
-    );
-    const kycs = await pool.query(
-      `SELECT k.*, u.full_name, u.email FROM kyc_submissions k JOIN users u ON k.user_id = u.id ORDER BY k.created_at DESC`
-    );
-    res.json({ users: users.rows, deposits: deposits.rows, kycs: kycs.rows });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post("/api/admin/deposits/:id/approve", adminMiddleware, async (req, res) => {
-  try {
-    const dep = await pool.query("UPDATE deposits SET status = 'Approved' WHERE id = $1 RETURNING *", [req.params.id]);
-    if (dep.rows[0]) {
-      await pool.query("UPDATE users SET deposit_balance = deposit_balance + $1 WHERE id = $2", [
-        dep.rows[0].amount,
-        dep.rows[0].user_id
-      ]);
-    }
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post("/api/admin/kyc/:id/verify", adminMiddleware, async (req, res) => {
-  try {
-    const kyc = await pool.query("UPDATE kyc_submissions SET status = 'Verified' WHERE id = $1 RETURNING *", [req.params.id]);
-    if (kyc.rows[0]) {
-      await pool.query("UPDATE users SET kyc_status = 'Verified' WHERE id = $1", [kyc.rows[0].user_id]);
-    }
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post("/api/admin/users/:id/balance", adminMiddleware, async (req, res) => {
-  try {
-    const { depositBalance, profitBalance } = req.body;
-    await pool.query("UPDATE users SET deposit_balance = $1, profit_balance = $2 WHERE id = $3", [
-      depositBalance,
-      profitBalance,
-      req.params.id
-    ]);
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-initDb()
-  .then(() => app.listen(PORT, () => console.log(`Justmarkethub running on port ${PORT}`)))
-  .catch((err) => {
-    console.error("Startup error:", err);
-    process.exit(1);
+app.get('/api/me', auth, async (req, res) => {
+  const user = await pool.query(`SELECT ${USER_SAFE_FIELDS} FROM users WHERE id = $1`, [req.user.id]);
+  const trades = await pool.query('SELECT * FROM trades WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50', [req.user.id]);
+  const deposits = await pool.query('SELECT * FROM deposits WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20', [req.user.id]);
+  const withdrawals = await pool.query('SELECT * FROM withdrawals WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20', [req.user.id]);
+  const pools = await pool.query('SELECT * FROM staking_pools ORDER BY id ASC');
+  const stakings = await pool.query('SELECT * FROM stakings WHERE user_id = $1 ORDER BY created_at DESC', [req.user.id]);
+  const settingsRes = await pool.query('SELECT key, value FROM platform_settings');
+  const settings = Object.fromEntries(settingsRes.rows.map(r => [r.key, r.value]));
+  res.json({
+    user: user.rows[0],
+    trades: trades.rows,
+    deposits: deposits.rows,
+    withdrawals: withdrawals.rows,
+    pools: pools.rows,
+    stakings: stakings.rows,
+    settings
   });
+});
+
+app.put('/api/me/profile', auth, async (req, res) => {
+  try {
+    const { full_name, phone, country, currency, withdrawal_pin } = req.body;
+    const updated = await pool.query(
+      `UPDATE users
+       SET full_name = COALESCE($1, full_name),
+           phone = COALESCE($2, phone),
+           country = COALESCE($3, country),
+           currency = COALESCE($4, currency),
+           withdrawal_pin = COALESCE($5, withdrawal_pin)
+       WHERE id = $6
+       RETURNING ${USER_SAFE_FIELDS}`,
+      [full_name ?? null, phone ?? null, country ?? null, currency ?? null, withdrawal_pin ?? null, req.user.id]
+    );
+    res.json({ user: updated.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/trades', auth, async (req, res) => {
+  try {
+    const { symbol, side, amount, entry_price, mode, account_type, order_type } = req.body;
+    const tradeMode = (mode || account_type || 'demo').toLowerCase() === 'live' ? 'live' : 'demo';
+    const numericAmount = Number(amount);
+    if (!symbol || !side || !numericAmount || numericAmount <= 0) {
+      return res.status(400).json({ error: 'Invalid trade details' });
+    }
+    const col = tradeMode === 'live' ? 'live_balance' : 'demo_balance';
+    const userRes = await pool.query(`SELECT ${col} FROM users WHERE id = $1`, [req.user.id]);
+    if (!userRes.rows[0] || Number(userRes.rows[0][col]) < numericAmount) {
+      return res.status(400).json({ error: 'Insufficient balance' });
+    }
+    await pool.query(`UPDATE users SET ${col} = ${col} - $1 WHERE id = $2`, [numericAmount, req.user.id]);
+    const price = Number(entry_price) || 1;
+    const units = numericAmount / price;
+    const trade = await pool.query(
+      `INSERT INTO trades (user_id, account_type, symbol, side, order_type, amount, amount_usd, entry_price, execution_price, units, mode)
+       VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $7, $8, $2) RETURNING *`,
+      [req.user.id, tradeMode, symbol, side, order_type || 'Market Order', numericAmount, price, units]
+    );
+    res.json(trade.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/deposits', auth, async (req, res) => {
+  try {
+    const { amount, method, reference, deposit_type, gift_card_code } = req.body;
+    const dep = await pool.query(
+      `INSERT INTO deposits (user_id, amount, method, deposit_type, reference, gift_card_code)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [
+        req.user.id,
+        Number(amount),
+        method || 'Bitcoin Deposit',
+        deposit_type || (gift_card_code ? 'giftcard' : 'coin'),
+        reference || '',
+        gift_card_code || ''
+      ]
+    );
+    res.json(dep.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/withdrawals', auth, async (req, res) => {
+  try {
+    const { amount, method, wallet_address, paypal_email, account_name, account_number, bank_name, withdrawal_pin } = req.body;
+    const uRes = await pool.query('SELECT withdrawal_pin FROM users WHERE id = $1', [req.user.id]);
+    if (withdrawal_pin && uRes.rows[0]?.withdrawal_pin && String(withdrawal_pin).trim() !== String(uRes.rows[0].withdrawal_pin).trim()) {
+      return res.status(400).json({ error: 'Invalid Withdrawal PIN' });
+    }
+    const ref = '#CRYPT' + Math.floor(100000 + Math.random() * 900000);
+    const wdr = await pool.query(
+      `INSERT INTO withdrawals (user_id, amount, method, reference, status, wallet_address, paypal_email, account_name, account_number, bank_name)
+       VALUES ($1, $2, $3, $4, 'Pending', $5, $6, $7, $8, $9) RETURNING *`,
+      [
+        req.user.id,
+        Number(amount),
+        method || 'Ethereum Withdrawal',
+        ref,
+        wallet_address || '',
+        paypal_email || '',
+        account_name || '',
+        account_number || '',
+        bank_name || ''
+      ]
+    );
+    res.json(wdr.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/kyc', auth, upload.single('document'), async (req, res) => {
+  try {
+    const docPath = req.file ? `/uploads/${req.file.filename}` : null;
+    await pool.query("UPDATE users SET kyc_status = 'Pending', kyc_doc_path = $1 WHERE id = $2", [docPath, req.user.id]);
+    res.json({ status: 'Pending', docPath });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/copy', auth, async (req, res) => {
+  try {
+    const { trader_name, allocated_amount } = req.body;
+    const result = await pool.query(
+      'INSERT INTO copy_trades (user_id, trader_name, allocated_amount) VALUES ($1, $2, $3) RETURNING *',
+      [req.user.id, trader_name, Number(allocated_amount) || 0]
+    );
+    await pool.query(
+      'INSERT INTO copy_subscriptions (user_id, trader_name, allocated_amount) VALUES ($1, $2, $3)',
+      [req.user.id, trader_name, Number(allocated_amount) || 0]
+    );
+    res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/stake', auth, async (req, res) => {
+  try {
+    const { pool_id, coin, amount, apy } = req.body;
+    const st = await pool.query(
+      'INSERT INTO stakings (user_id, pool_id, coin, amount, apy) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [req.user.id, pool_id || null, coin || 'USDT', Number(amount) || 0, Number(apy) || 0]
+    );
+    res.json(st.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin Auth
+app.post('/api/admin/login', async (req, res) => {
+  const email = (req.body.email || '').trim().toLowerCase();
+  const password = req.body.password || '';
+  const adminKey = req.body.admin_key || '';
+  if (
+    (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) ||
+    (adminKey && String(adminKey).trim() === String(ADMIN_KEY).trim())
+  ) {
+    const token = jwt.sign({ role: 'admin', email: email || ADMIN_EMAIL }, JWT_SECRET, { expiresIn: '24h' });
+    return res.json({ token, ok: true });
+  }
+  return res.status(401).json({ error: 'Invalid admin credentials' });
+});
+
+app.get('/api/admin/overview', adminAuth, async (req, res) => {
+  const users = await pool.query(`SELECT ${USER_SAFE_FIELDS} FROM users ORDER BY id DESC`);
+  const deposits = await pool.query('SELECT d.*, u.email, u.full_name, u.phone FROM deposits d LEFT JOIN users u ON d.user_id = u.id ORDER BY d.created_at DESC');
+  const withdrawals = await pool.query('SELECT w.*, u.email, u.full_name, u.phone, u.country, u.account_tier, u.deposit_balance, u.profit_balance FROM withdrawals w LEFT JOIN users u ON w.user_id = u.id ORDER BY w.created_at DESC');
+  const trades = await pool.query('SELECT t.*, u.full_name, u.email FROM trades t LEFT JOIN users u ON t.user_id = u.id ORDER BY t.created_at DESC LIMIT 100');
+  const pools = await pool.query('SELECT * FROM staking_pools ORDER BY id DESC');
+  const stakings = await pool.query('SELECT s.*, u.full_name, u.email FROM stakings s LEFT JOIN users u ON s.user_id = u.id ORDER BY s.created_at DESC');
+  const settingsRes = await pool.query('SELECT key, value FROM platform_settings');
+  const settings = Object.fromEntries(settingsRes.rows.map(r => [r.key, r.value]));
+  res.json({
+    users: users.rows,
+    deposits: deposits.rows,
+    withdrawals: withdrawals.rows,
+    trades: trades.rows,
+    pools: pools.rows,
+    stakings: stakings.rows,
+    settings
+  });
+});
+
+// Admin: Full User Details Update
+app.post('/api/admin/users/:id/update', adminAuth, async (req, res) => {
+  try {
+    const {
+      full_name, phone, email, country, currency,
+      deposit_balance, profit_balance, withdrawable_balance, withdrawn_total,
+      withdrawal_pin, live_balance, demo_balance,
+      account_tier, account_mode, selected_trader,
+      signal_status, signal_strength_bar, trade_percentage,
+      autopilot_status, autopilot_speed, autopilot_max_profit,
+      show_subscription_page, show_upgrade_page, show_signal_page,
+      is_banned, kyc_status, is_verified, password
+    } = req.body;
+
+    let passwordUpdateSql = '';
+    const params = [
+      full_name ?? null,
+      phone ?? null,
+      email ? String(email).trim().toLowerCase() : null,
+      country ?? null,
+      currency ?? null,
+      deposit_balance !== undefined && deposit_balance !== '' ? Number(deposit_balance) : null,
+      profit_balance !== undefined && profit_balance !== '' ? Number(profit_balance) : null,
+      withdrawable_balance !== undefined && withdrawable_balance !== '' ? Number(withdrawable_balance) : null,
+      withdrawn_total !== undefined && withdrawn_total !== '' ? Number(withdrawn_total) : null,
+      withdrawal_pin ?? null,
+      live_balance !== undefined && live_balance !== '' ? Number(live_balance) : null,
+      demo_balance !== undefined && demo_balance !== '' ? Number(demo_balance) : null,
+      account_tier ?? null,
+      account_mode ?? null,
+      selected_trader ?? null,
+      signal_status ?? null,
+      signal_strength_bar ?? null,
+      trade_percentage !== undefined && trade_percentage !== '' ? Number(trade_percentage) : null,
+      autopilot_status ?? null,
+      autopilot_speed ?? null,
+      autopilot_max_profit !== undefined && autopilot_max_profit !== '' ? Number(autopilot_max_profit) : null,
+      show_subscription_page ?? null,
+      show_upgrade_page ?? null,
+      show_signal_page ?? null,
+      is_banned ?? null,
+      kyc_status ?? null,
+      typeof is_verified === 'boolean' ? is_verified : null
+    ];
+
+    if (password && String(password).trim().length > 0) {
+      const hash = await bcrypt.hash(String(password), 10);
+      params.push(hash, String(password));
+      passwordUpdateSql = `, password_hash = $${params.length - 1}, plain_password_hint = $${params.length}`;
+    }
+
+    params.push(req.params.id);
+    const idParamIdx = params.length;
+
+    const updated = await pool.query(
+      `UPDATE users SET
+         full_name = COALESCE($1, full_name),
+         phone = COALESCE($2, phone),
+         email = COALESCE($3, email),
+         country = COALESCE($4, country),
+         currency = COALESCE($5, currency),
+         deposit_balance = COALESCE($6, deposit_balance),
+         profit_balance = COALESCE($7, profit_balance),
+         withdrawable_balance = COALESCE($8, withdrawable_balance),
+         withdrawn_total = COALESCE($9, withdrawn_total),
+         withdrawal_pin = COALESCE($10, withdrawal_pin),
+         live_balance = COALESCE($11, live_balance),
+         demo_balance = COALESCE($12, demo_balance),
+         account_tier = COALESCE($13, account_tier),
+         account_mode = COALESCE($14, account_mode),
+         selected_trader = COALESCE($15, selected_trader),
+         signal_status = COALESCE($16, signal_status),
+         signal_strength_bar = COALESCE($17, signal_strength_bar),
+         trade_percentage = COALESCE($18, trade_percentage),
+         autopilot_status = COALESCE($19, autopilot_status),
+         autopilot_speed = COALESCE($20, autopilot_speed),
+         autopilot_max_profit = COALESCE($21, autopilot_max_profit),
+         show_subscription_page = COALESCE($22, show_subscription_page),
+         show_upgrade_page = COALESCE($23, show_upgrade_page),
+         show_signal_page = COALESCE($24, show_signal_page),
+         is_banned = COALESCE($25, is_banned),
+         kyc_status = COALESCE($26, kyc_status),
+         is_verified = COALESCE($27, is_verified)
+         ${passwordUpdateSql}
+       WHERE id = $${idParamIdx}
+       RETURNING ${USER_SAFE_FIELDS}`,
+      params
+    );
+
+    res.json({ ok: true, user: updated.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
+  try {
+    await pool.query('DELETE FROM users WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: Manual Deposit
+app.post('/api/admin/users/:id/manual-deposit', adminAuth, async (req, res) => {
+  try {
+    const amount = Number(req.body.amount || 0);
+    const method = req.body.method || 'Bitcoin Deposit';
+    if (!amount || amount <= 0) return res.status(400).json({ error: 'Enter a valid deposit amount' });
+
+    await pool.query(
+      `UPDATE users
+       SET deposit_balance = deposit_balance + $1,
+           live_balance = live_balance + $1,
+           withdrawable_balance = withdrawable_balance + $1
+       WHERE id = $2`,
+      [amount, req.params.id]
+    );
+    await pool.query(
+      `INSERT INTO deposits (user_id, amount, method, deposit_type, reference, status)
+       VALUES ($1, $2, $3, 'coin', $4, 'approved')`,
+      [req.params.id, amount, method, 'ADMIN-' + Date.now()]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: Manual Trade Execution for User
+app.post('/api/admin/users/:id/manual-trade', adminAuth, async (req, res) => {
+  try {
+    const {
+      trade_amount, trading_pair, price_pip, order_type, order_side, trade_result
+    } = req.body;
+    const amt = Number(trade_amount || 0);
+    const price = Number(price_pip || 1.16852);
+    const isProfit = String(trade_result || 'Profit').toLowerCase() === 'profit';
+    const pnl = isProfit ? amt : -amt;
+
+    const tr = await pool.query(
+      `INSERT INTO trades (user_id, account_type, symbol, side, order_type, amount, amount_usd, entry_price, execution_price, units, mode, status, result, pnl)
+       VALUES ($1, 'live', $2, $3, $4, $5, $5, $6, $6, $7, 'live', 'closed', $8, $9) RETURNING *`,
+      [req.params.id, trading_pair || 'USD/JPY', order_side || 'Buy', order_type || 'Market Order', amt, price, amt / (price || 1), isProfit ? 'Profit' : 'Loss', pnl]
+    );
+
+    if (isProfit) {
+      await pool.query(
+        'UPDATE users SET profit_balance = profit_balance + $1, withdrawable_balance = withdrawable_balance + $1 WHERE id = $2',
+        [amt, req.params.id]
+      );
+    } else {
+      await pool.query(
+        'UPDATE users SET profit_balance = GREATEST(0, profit_balance - $1) WHERE id = $2',
+        [amt, req.params.id]
+      );
+    }
+    res.json({ ok: true, trade: tr.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: Update / Save Withdrawal Details & Address
+app.post('/api/admin/withdrawals/:id/update', adminAuth, async (req, res) => {
+  try {
+    const {
+      wallet_address, paypal_email, account_name, account_number,
+      bank_name, amount, status, method
+    } = req.body;
+
+    const updated = await pool.query(
+      `UPDATE withdrawals
+       SET wallet_address = COALESCE($1, wallet_address),
+           paypal_email = COALESCE($2, paypal_email),
+           account_name = COALESCE($3, account_name),
+           account_number = COALESCE($4, account_number),
+           bank_name = COALESCE($5, bank_name),
+           amount = COALESCE($6, amount),
+           status = COALESCE($7, status),
+           method = COALESCE($8, method)
+       WHERE id = $9
+       RETURNING *`,
+      [
+        wallet_address ?? null,
+        paypal_email ?? null,
+        account_name ?? null,
+        account_number ?? null,
+        bank_name ?? null,
+        amount !== undefined && amount !== '' ? Number(amount) : null,
+        status ?? null,
+        method ?? null,
+        req.params.id
+      ]
+    );
+    res.json({ ok: true, withdrawal: updated.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/deposits/:id/approve', adminAuth, async (req, res) => {
+  const dep = await pool.query("UPDATE deposits SET status = 'approved' WHERE id = $1 RETURNING *", [req.params.id]);
+  if (dep.rows[0]) {
+    await pool.query(
+      'UPDATE users SET live_balance = live_balance + $1, deposit_balance = deposit_balance + $1, withdrawable_balance = withdrawable_balance + $1 WHERE id = $2',
+      [dep.rows[0].amount, dep.rows[0].user_id]
+    );
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/kyc/:id', adminAuth, async (req, res) => {
+  const isVer = String(req.body.status).toLowerCase() === 'verified';
+  await pool.query('UPDATE users SET kyc_status = $1, is_verified = $2 WHERE id = $3', [req.body.status, isVer, req.params.id]);
+  res.json({ ok: true });
+});
+
+// Admin: Staking Pools & Platform Settings
+app.post('/api/admin/pools', adminAuth, async (req, res) => {
+  try {
+    const { coin, apy, duration_days, min_amount } = req.body;
+    const created = await pool.query(
+      'INSERT INTO staking_pools (coin, apy, duration_days, min_amount) VALUES ($1, $2, $3, $4) RETURNING *',
+      [coin || 'USDT', Number(apy) || 12, Number(duration_days) || 30, Number(min_amount) || 100]
+    );
+    res.json({ ok: true, pool: created.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/settings', adminAuth, async (req, res) => {
+  try {
+    const entries = Object.entries(req.body || {});
+    for (const [k, v] of entries) {
+      await pool.query(
+        'INSERT INTO platform_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+        [k, typeof v === 'string' ? v : JSON.stringify(v)]
+      );
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`JustMarketHub running on port ${PORT}`));

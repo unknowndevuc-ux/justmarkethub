@@ -3,108 +3,880 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Justmarkethub — Admin Panel</title>
+  <title>Justmarkethub | Admin Panel</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; background: #050a14; color: #f8fafc; margin: 0; padding: 1.5rem; }
-    .wrap { max-width: 1000px; margin: 0 auto; }
-    .card { background: #0e172a; border: 1px solid rgba(148,163,184,0.16); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.25rem; }
-    input { background: #070d19; border: 1px solid rgba(148,163,184,0.2); color: #fff; padding: 0.6rem 0.8rem; border-radius: 8px; }
-    button { background: linear-gradient(135deg, #00d2ff, #00f5a0); color: #04101d; font-weight: 700; border: none; padding: 0.6rem 1rem; border-radius: 8px; cursor: pointer; }
-    .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid rgba(148,163,184,0.12); }
-    .muted { color: #94a3b8; font-size: 0.85rem; }
+    :root {
+      --bg: #050a0f;
+      --card: #0c151f;
+      --input: #071019;
+      --border: #192938;
+      --cyan: #00b8f1;
+      --text: #eef4f8;
+      --muted: #8fa3b5;
+      --danger: #ff4d67;
+      --ok: #19c37d;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; background: #07111a; border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+    .menu-btn { background: none; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 18px; cursor: pointer; }
+    .drawer {
+      display: none; position: fixed; top: 58px; left: 0; width: 270px; height: calc(100vh - 58px);
+      background: #07111a; border-right: 1px solid var(--border); padding: 14px; overflow-y: auto; z-index: 30;
+    }
+    .drawer.open { display: block; }
+    .nav-item {
+      display: block; width: 100%; text-align: left; background: none; border: none;
+      color: var(--text); padding: 10px 12px; border-radius: 8px; margin-bottom: 3px; cursor: pointer; font-size: 14px;
+    }
+    .nav-item.active, .nav-item:hover { background: rgba(0,184,241,0.14); color: var(--cyan); }
+    .nav-group { font-size: 11px; letter-spacing: 1px; color: var(--muted); margin: 14px 12px 6px; text-transform: uppercase; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    h2, h3, h4 { margin-top: 0; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+    input, select, textarea {
+      width: 100%; padding: 11px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--input); color: var(--text); font-size: 15px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; margin-top: 14px;
+      background: var(--cyan); color: #03131b; font-weight: 700; border: none;
+      padding: 11px 18px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    }
+    .btn-sm { padding: 7px 11px; margin-top: 6px; font-size: 12px; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .user-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; background: var(--input);
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .msg { margin-top: 10px; font-size: 13px; color: var(--ok); }
+    .err { color: var(--danger); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="menu-btn" onclick="toggleDrawer()">☰</button>
+      <div class="brand">▲ Justmarkethub</div>
+    </div>
+    <button class="btn btn-sm" style="margin-top:0" onclick="openTab('users')">Users</button>
+  </div>
+
+  <div id="drawer" class="drawer">
+    <button class="nav-item active" onclick="openTab('dashboard', this)">Dashboard</button>
+    <button class="nav-item" onclick="openTab('verified', this)">Verified Users</button>
+    <button class="nav-item" onclick="openTab('unverified', this)">Unverified Users</button>
+    <button class="nav-item" onclick="openTab('users', this)">All Users & Details</button>
+
+    <div class="nav-group">Financials</div>
+    <button class="nav-item" onclick="openTab('coin-deposits', this)">Coin Deposits</button>
+    <button class="nav-item" onclick="openTab('gift-deposits', this)">Gift Card Deposits</button>
+    <button class="nav-item" onclick="openTab('withdrawals', this)">Withdrawals</button>
+
+    <div class="nav-group">Pricing</div>
+    <button class="nav-item" onclick="openTab('sub-pricing', this)">Subscription Pricing</button>
+    <button class="nav-item" onclick="openTab('upgrade-pricing', this)">Account Upgrade Pricing</button>
+    <button class="nav-item" onclick="openTab('signal-pricing', this)">Trading Signals Pricing</button>
+
+    <div class="nav-group">Coin Staking</div>
+    <button class="nav-item" onclick="openTab('pool-setup', this)">Pool Setup</button>
+    <button class="nav-item" onclick="openTab('stakings', this)">Stakings</button>
+
+    <div class="nav-group">More</div>
+    <button class="nav-item" onclick="openTab('wallets', this)">Wallet Addresses</button>
+    <button class="nav-item" onclick="openTab('auth', this)">Password & Security</button>
+    <button class="nav-item" onclick="adminLogout()">Logout</button>
+  </div>
+
   <div class="wrap">
-    <h1>Justmarkethub Admin Control</h1>
-    <div class="card" style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-      <input id="adminKey" type="password" placeholder="Admin Key (default: admin12345)" value="admin12345" />
-      <button onclick="loadAdmin()">Load Platform Data</button>
+    <!-- Auth Card -->
+    <div id="tab-auth" class="card">
+      <h3>Sign In to Admin Account</h3>
+      <label>Admin Email</label>
+      <input id="adminEmail" type="email" value="support@justmarkethub.com" />
+      <label>Password</label>
+      <input id="adminPass" type="password" placeholder="Enter admin password" />
+      <label>Or Admin Key (x-admin-key)</label>
+      <input id="adminKey" type="text" placeholder="Enter ADMIN_KEY" />
+      <button class="btn" onclick="adminLogin()">→ Login</button>
+      <div id="authMsg" class="msg"></div>
     </div>
 
-    <div class="card">
-      <h3>Pending Deposits</h3>
-      <div id="depositsBox" class="muted">Click "Load Platform Data" to view.</div>
+    <!-- Dashboard -->
+    <div id="tab-dashboard" style="display:none">
+      <div class="grid-2">
+        <div class="card"><div class="muted">Total Users</div><h2 id="statTotal">0</h2></div>
+        <div class="card"><div class="muted">Verified Users</div><h2 id="statVerified">0</h2></div>
+        <div class="card"><div class="muted">Unverified Users</div><h2 id="statUnverified">0</h2></div>
+        <div class="card"><div class="muted">Suspended Users</div><h2 id="statBanned">0</h2></div>
+      </div>
+      <div class="card">
+        <h3>Recent Transactions</h3>
+        <div id="recentTxList"></div>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>KYC Submissions</h3>
-      <div id="kycBox" class="muted">Click "Load Platform Data" to view.</div>
+    <!-- Verified / Unverified / All Users -->
+    <div id="tab-users" style="display:none">
+      <div class="card">
+        <h3 id="usersHeading">Users</h3>
+        <input id="userSearch" placeholder="Search by name, email, or phone..." oninput="renderUsersList()" style="margin-bottom:12px" />
+        <div id="usersList"></div>
+      </div>
+
+      <!-- User Trade Execution (Autopilot + Manual) -->
+      <div id="userTradeControl" class="card" style="display:none">
+        <h3 id="tradeControlTitle">User Trade Control</h3>
+        <h4>Autopilot Trade Execution</h4>
+        <label>User ID</label>
+        <input id="apUserId" disabled />
+        <label>Trading Status</label>
+        <select id="apStatus">
+          <option value="Inactive">Inactive</option>
+          <option value="Active">Active</option>
+        </select>
+        <label>Trading Speed</label>
+        <select id="apSpeed">
+          <option value="Normal Trading (Around 22hrs)">Normal Trading (Around 22hrs)</option>
+          <option value="Fast Trading (Around 6hrs)">Fast Trading (Around 6hrs)</option>
+          <option value="Turbo Trading (Around 1hr)">Turbo Trading (Around 1hr)</option>
+        </select>
+        <label>Max Profit</label>
+        <input id="apMaxProfit" type="number" step="0.01" value="10000.11" />
+        <p class="muted">Trading will stop automatically once the account hits 95% of the Max profit</p>
+        <button class="btn" onclick="saveAutopilot()">→ Trade With Ai</button>
+
+        <hr style="border-color:var(--border);margin:22px 0" />
+        <h4>Manual Trade Execution</h4>
+        <div class="grid-2">
+          <div>
+            <label>Total Deposit</label>
+            <input id="mtCurDep" disabled />
+          </div>
+          <div>
+            <label>Current Profit</label>
+            <input id="mtCurProf" disabled />
+          </div>
+        </div>
+        <label>Trade Amount</label>
+        <input id="mtAmount" type="number" step="0.01" placeholder="0.00" />
+        <div class="grid-2">
+          <div>
+            <label>Trading Pair</label>
+            <input id="mtPair" value="USD/JPY" />
+          </div>
+          <div>
+            <label>Price (PIP)</label>
+            <input id="mtPrice" type="number" step="0.00001" value="1.16852" />
+          </div>
+        </div>
+        <label>Order Type</label>
+        <select id="mtOrderType">
+          <option value="Market Order">Market Order</option>
+          <option value="Limit Order">Limit Order</option>
+        </select>
+        <label>Order Side</label>
+        <select id="mtOrderSide">
+          <option value="Buy">Buy</option>
+          <option value="Sell">Sell</option>
+        </select>
+        <label>Trade Result</label>
+        <select id="mtResult">
+          <option value="Profit">Profit</option>
+          <option value="Loss">Loss</option>
+        </select>
+        <button class="btn" onclick="executeAdminManualTrade()">→ Execute Trade</button>
+        <div id="tradeCtrlMsg" class="msg"></div>
+
+        <h4 style="margin-top:20px">Trade History</h4>
+        <div id="userTradeHistory"></div>
+      </div>
+
+      <!-- Full User Details Editor -->
+      <div id="userDetailEditor" class="card" style="display:none">
+        <h3 id="editorTitle">User Details</h3>
+        <div class="muted" id="editorSub"></div>
+
+        <h4>Personal Details</h4>
+        <label>User ID</label>
+        <input id="uId" disabled />
+        <label>Fullname</label>
+        <input id="uFullName" />
+        <label>Email</label>
+        <input id="uEmail" />
+        <label>Phone Number</label>
+        <input id="uPhone" />
+        <label>Country</label>
+        <input id="uCountry" />
+
+        <h4>Financial Details</h4>
+        <label>User Currency</label>
+        <input id="uCurrency" value="R ~ ZAR" />
+        <label>Total Deposit</label>
+        <input id="uDeposit" type="number" step="0.01" />
+        <label>Current Profit</label>
+        <input id="uProfit" type="number" step="0.01" />
+        <label>Withdrawable</label>
+        <input id="uWithdrawable" type="number" step="0.01" />
+        <label>Withdrawal PIN</label>
+        <input id="uPin" />
+        <label>Withdrawn</label>
+        <input id="uWithdrawn" type="number" step="0.01" />
+        <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+        <hr style="border-color:var(--border);margin:22px 0" />
+        <h4>Manual Deposit</h4>
+        <label>Deposit Method</label>
+        <select id="mDepMethod">
+          <option>Bitcoin Deposit</option>
+          <option>Ethereum Deposit</option>
+          <option>USDT Deposit</option>
+          <option>Bank Transfer</option>
+        </select>
+        <label>Deposit Amount</label>
+        <input id="mDepAmount" type="number" step="0.01" placeholder="0.00" />
+        <button class="btn" onclick="runManualDeposit()">→ Save</button>
+
+        <hr style="border-color:var(--border);margin:22px 0" />
+        <h4>Trading Settings</h4>
+        <label>Select Trader</label>
+        <select id="uTrader">
+          <option value="None">None</option>
+          <option value="Alex Mercer">Alex Mercer</option>
+          <option value="Elena Vance">Elena Vance</option>
+          <option value="Marcus Sterling">Marcus Sterling</option>
+        </select>
+        <label>Signal Status</label>
+        <select id="uSignalStatus">
+          <option value="No Signal">No Signal</option>
+          <option value="Active Buy">Active Buy</option>
+          <option value="Active Sell">Active Sell</option>
+        </select>
+        <label>Signal Strength Bar</label>
+        <select id="uSignalBar">
+          <option value="Off">Off</option>
+          <option value="Low">Low</option>
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+        </select>
+        <label>Trade Percentage (%)</label>
+        <input id="uTradePct" type="number" step="0.01" value="0" />
+        <label>Account Tier</label>
+        <select id="uTier">
+          <option value="Beginner">Beginner</option>
+          <option value="Standard">Standard</option>
+          <option value="VIP">VIP</option>
+        </select>
+        <label>Account Mode</label>
+        <select id="uMode">
+          <option value="Demo">Demo</option>
+          <option value="Live">Live</option>
+        </select>
+        <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+        <hr style="border-color:var(--border);margin:22px 0" />
+        <h4>Feature & Pages Visibility</h4>
+        <label>Show Subscription Page?</label>
+        <select id="uShowSub"><option value="No">No</option><option value="Yes">Yes</option></select>
+        <label>Show Account Upgrade Page?</label>
+        <select id="uShowUpgrade"><option value="No">No</option><option value="Yes">Yes</option></select>
+        <label>Show Signal Page?</label>
+        <select id="uShowSignal"><option value="No">No</option><option value="Yes">Yes</option></select>
+        <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+        <hr style="border-color:var(--border);margin:22px 0" />
+        <h4>Account Lock</h4>
+        <label>Ban Account?</label>
+        <select id="uBanned"><option value="No">No</option><option value="Yes">Yes</option></select>
+        <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+        <hr style="border-color:var(--border);margin:22px 0" />
+        <h4>Password Details</h4>
+        <label>Current Password</label>
+        <input id="uPassword" type="text" placeholder="Leave blank to keep current password" />
+        <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+        <div id="userSaveMsg" class="msg"></div>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>Registered Users &amp; Balances</h3>
-      <div id="usersBox" class="muted">Click "Load Platform Data" to view.</div>
+    <!-- Coin Deposits & Gift Card Deposits -->
+    <div id="tab-deposits" class="card" style="display:none">
+      <h3 id="depositsHeading">Deposits</h3>
+      <div id="depositsList"></div>
+    </div>
+
+    <!-- Withdrawals with Editable Destination Address -->
+    <div id="tab-withdrawals" class="card" style="display:none">
+      <h3>Withdrawals</h3>
+      <div id="withdrawalsList"></div>
+
+      <div id="withdrawalEditor" class="card" style="display:none;background:var(--input);margin-top:14px">
+        <h4 id="wUserTitle">Transaction Payload & Details</h4>
+        <label>User ID</label>
+        <input id="wUserId" disabled />
+        <label>Transaction ID</label>
+        <input id="wId" disabled />
+        <label>Phone</label>
+        <input id="wPhone" disabled />
+        <div class="grid-2">
+          <div>
+            <label>Current Deposit</label>
+            <input id="wCurDep" disabled />
+          </div>
+          <div>
+            <label>Current Profit</label>
+            <input id="wCurProf" disabled />
+          </div>
+        </div>
+        <label>Wallet Address (Editable)</label>
+        <input id="wWallet" placeholder="Enter wallet address" />
+        <label>PayPal Email (Editable)</label>
+        <input id="wPaypal" placeholder="Enter PayPal email" />
+        <label>Account Name (Editable)</label>
+        <input id="wAccName" placeholder="Enter account name" />
+        <label>Account Number (Editable)</label>
+        <input id="wAccNum" placeholder="Enter account number" />
+        <label>Bank Name (Editable)</label>
+        <input id="wBankName" placeholder="Enter bank name" />
+        <label>Transaction Method</label>
+        <input id="wMethod" />
+        <label>Transaction Amount</label>
+        <input id="wAmount" type="number" step="0.01" />
+        <label>Transaction Status</label>
+        <select id="wStatus">
+          <option value="Pending">Pending</option>
+          <option value="Approved">Approved</option>
+          <option value="Completed">Completed</option>
+          <option value="Rejected">Rejected</option>
+        </select>
+        <button class="btn" onclick="saveWithdrawal()">→ Update</button>
+        <div id="wSaveMsg" class="msg"></div>
+      </div>
+    </div>
+
+    <!-- Pricing Settings -->
+    <div id="tab-pricing" class="card" style="display:none">
+      <h3 id="pricingHeading">Pricing Settings</h3>
+      <label>Plans Configuration (JSON)</label>
+      <textarea id="pricingJson" rows="7"></textarea>
+      <button class="btn" onclick="savePricing()">→ Save Pricing</button>
+      <div id="pricingMsg" class="msg"></div>
+    </div>
+
+    <!-- Pool Setup -->
+    <div id="tab-pool-setup" class="card" style="display:none">
+      <h3>Coin Staking — Pool Setup</h3>
+      <label>Coin</label>
+      <input id="poolCoin" value="USDT" />
+      <label>APY (%)</label>
+      <input id="poolApy" type="number" step="0.01" value="15" />
+      <label>Duration (Days)</label>
+      <input id="poolDays" type="number" value="30" />
+      <label>Minimum Amount</label>
+      <input id="poolMin" type="number" step="0.01" value="100" />
+      <button class="btn" onclick="createPool()">→ Create Pool</button>
+      <div id="poolMsg" class="msg"></div>
+      <h4 style="margin-top:18px">Active Pools</h4>
+      <div id="poolsList"></div>
+    </div>
+
+    <!-- Stakings -->
+    <div id="tab-stakings" class="card" style="display:none">
+      <h3>Active User Stakings</h3>
+      <div id="stakingsList"></div>
+    </div>
+
+    <!-- Platform Wallet Addresses -->
+    <div id="tab-wallets" class="card" style="display:none">
+      <h3>Platform Deposit Wallet Addresses</h3>
+      <label>Bitcoin (BTC) Address</label>
+      <input id="setBtc" />
+      <label>Ethereum (ETH) Address</label>
+      <input id="setEth" />
+      <label>USDT (TRC20) Address</label>
+      <input id="setUsdt" />
+      <button class="btn" onclick="saveWallets()">→ Save Wallet Addresses</button>
+      <div id="walletMsg" class="msg"></div>
     </div>
   </div>
 
   <script>
-    const API_BASE = window.location.origin;
+    let adminToken = localStorage.getItem('jmh_admin_token') || '';
+    let adminKeyVal = localStorage.getItem('jmh_admin_key') || '';
+    if (adminKeyVal) document.getElementById('adminKey').value = adminKeyVal;
 
-    function headers() {
-      return {
-        "Content-Type": "application/json",
-        "x-admin-key": document.getElementById("adminKey").value
-      };
+    let state = { users: [], deposits: [], withdrawals: [], trades: [], pools: [], stakings: [], settings: {} };
+    let userFilter = 'all';
+    let depositFilter = 'coin';
+    let pricingKey = 'subscription_plans';
+    let activeUserId = null;
+    let activeWithdrawalId = null;
+
+    function toggleDrawer() {
+      document.getElementById('drawer').classList.toggle('open');
     }
 
-    async function loadAdmin() {
-      const res = await fetch(`${API_BASE}/api/admin/overview`, { headers: headers() });
-      const data = await res.json();
-      if (!res.ok) return alert(data.error || "Unauthorized");
+    function openTab(tab, el) {
+      document.getElementById('drawer').classList.remove('open');
+      ['auth', 'dashboard', 'users', 'deposits', 'withdrawals', 'pricing', 'pool-setup', 'stakings', 'wallets'].forEach(t => {
+        const panel = document.getElementById('tab-' + t);
+        if (panel) panel.style.display = 'none';
+      });
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      if (el && el.classList) el.classList.add('active');
 
-      document.getElementById("depositsBox").innerHTML = data.deposits.length
-        ? data.deposits.map(d => `
-          <div class="row">
-            <div><strong>${d.full_name}</strong> (${d.email}) — $${d.amount} via ${d.method} [${d.status}]</div>
-            ${d.status === "Pending" ? `<button onclick="approveDeposit(${d.id})">Approve</button>` : ""}
-          </div>`).join("")
-        : "No deposits yet.";
+      if (tab === 'verified' || tab === 'unverified' || tab === 'users') {
+        userFilter = tab;
+        document.getElementById('usersHeading').textContent =
+          tab === 'verified' ? 'Verified Users' : tab === 'unverified' ? 'Unverified Users' : 'All Registered Users';
+        document.getElementById('tab-users').style.display = 'block';
+        renderUsersList();
+        return;
+      }
+      if (tab === 'coin-deposits' || tab === 'gift-deposits') {
+        depositFilter = tab === 'gift-deposits' ? 'giftcard' : 'coin';
+        document.getElementById('depositsHeading').textContent =
+          tab === 'gift-deposits' ? 'Gift Card Deposits' : 'Coin Deposits';
+        document.getElementById('tab-deposits').style.display = 'block';
+        renderDeposits();
+        return;
+      }
+      if (tab === 'sub-pricing' || tab === 'upgrade-pricing' || tab === 'signal-pricing') {
+        pricingKey = tab === 'sub-pricing' ? 'subscription_plans' : tab === 'upgrade-pricing' ? 'upgrade_tiers' : 'signal_plans';
+        document.getElementById('pricingHeading').textContent =
+          tab === 'sub-pricing' ? 'Subscription Pricing' : tab === 'upgrade-pricing' ? 'Account Upgrade Pricing' : 'Trading Signals Pricing';
+        document.getElementById('pricingJson').value = state.settings[pricingKey] || '[]';
+        document.getElementById('tab-pricing').style.display = 'block';
+        return;
+      }
 
-      document.getElementById("kycBox").innerHTML = data.kycs.length
-        ? data.kycs.map(k => `
-          <div class="row">
-            <div><strong>${k.full_name}</strong> — ${k.document_type} (${k.document_number}) [${k.status}]
-              <a href="${API_BASE}${k.file_path}" target="_blank" style="color:#00d2ff; margin-left:8px;">View Doc</a>
-            </div>
-            ${k.status !== "Verified" ? `<button onclick="verifyKyc(${k.id})">Verify KYC</button>` : ""}
-          </div>`).join("")
-        : "No KYC submissions yet.";
+      const target = document.getElementById('tab-' + tab);
+      if (target) target.style.display = 'block';
+    }
 
-      document.getElementById("usersBox").innerHTML = data.users.length
-        ? data.users.map(u => `
-          <div class="row">
-            <div><strong>${u.full_name}</strong> (${u.email}) • KYC: ${u.kyc_status}</div>
-            <div style="display:flex; gap:0.5rem; align-items:center;">
-              <input id="dep_${u.id}" type="number" step="0.01" value="${u.deposit_balance}" style="width:110px;" />
-              <input id="prof_${u.id}" type="number" step="0.01" value="${u.profit_balance}" style="width:110px;" />
-              <button onclick="updateBal(${u.id})">Save</button>
-            </div>
-          </div>`).join("")
-        : "No users registered yet.";
+    function authHeaders() {
+      const k = document.getElementById('adminKey').value.trim();
+      const h = { 'Content-Type': 'application/json' };
+      if (k) {
+        localStorage.setItem('jmh_admin_key', k);
+        h['x-admin-key'] = k;
+      }
+      if (adminToken) h['Authorization'] = 'Bearer ' + adminToken;
+      return h;
+    }
+
+    async function adminLogin() {
+      const msg = document.getElementById('authMsg');
+      msg.textContent = 'Signing in...';
+      msg.className = 'msg';
+      try {
+        const email = document.getElementById('adminEmail').value.trim();
+        const password = document.getElementById('adminPass').value;
+        const admin_key = document.getElementById('adminKey').value.trim();
+        if (admin_key) {
+          adminKeyVal = admin_key;
+          localStorage.setItem('jmh_admin_key', admin_key);
+        }
+        const r = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, admin_key })
+        });
+        const d = await r.json();
+        if (r.ok && d.token) {
+          adminToken = d.token;
+          localStorage.setItem('jmh_admin_token', d.token);
+        }
+        await loadOverview();
+        msg.textContent = 'Authenticated.';
+        openTab('dashboard');
+      } catch (e) {
+        msg.textContent = e.message || 'Unauthorized';
+        msg.className = 'msg err';
+      }
+    }
+
+    function adminLogout() {
+      localStorage.removeItem('jmh_admin_token');
+      localStorage.removeItem('jmh_admin_key');
+      location.reload();
+    }
+
+    async function loadOverview() {
+      const r = await fetch('/api/admin/overview', { headers: authHeaders() });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Unauthorized');
+      state = d;
+
+      const verifiedCount = d.users.filter(u => u.is_verified || u.kyc_status === 'Verified').length;
+      document.getElementById('statTotal').textContent = d.users.length;
+      document.getElementById('statVerified').textContent = verifiedCount;
+      document.getElementById('statUnverified').textContent = d.users.length - verifiedCount;
+      document.getElementById('statBanned').textContent = d.users.filter(u => String(u.is_banned).toLowerCase() === 'yes').length;
+
+      document.getElementById('setBtc').value = d.settings.btc_wallet || '';
+      document.getElementById('setEth').value = d.settings.eth_wallet || '';
+      document.getElementById('setUsdt').value = d.settings.usdt_wallet || '';
+
+      renderRecentTx();
+      renderUsersList();
+      renderDeposits();
+      renderWithdrawals();
+      renderPools();
+      renderStakings();
+    }
+
+    function renderRecentTx() {
+      const items = [
+        ...state.deposits.map(x => ({ type: 'Deposit', user: x.full_name || x.email, amount: x.amount, status: x.status })),
+        ...state.withdrawals.map(x => ({ type: 'Withdrawal', user: x.full_name || x.email, amount: x.amount, status: x.status }))
+      ].slice(0, 10);
+      document.getElementById('recentTxList').innerHTML = items.map(i => `
+        <div class="user-row">
+          <div><strong>${i.user || 'Client'}</strong> • <span class="muted">${i.type}</span></div>
+          <div><strong>${i.amount}</strong> <span class="muted">(${i.status})</span></div>
+        </div>
+      `).join('') || '<p class="muted">No recent transactions.</p>';
+    }
+
+    function renderUsersList() {
+      const q = (document.getElementById('userSearch').value || '').toLowerCase();
+      let list = state.users;
+      if (userFilter === 'verified') list = list.filter(u => u.is_verified || u.kyc_status === 'Verified');
+      if (userFilter === 'unverified') list = list.filter(u => !u.is_verified && u.kyc_status !== 'Verified');
+
+      const filtered = list.filter(u =>
+        String(u.full_name || '').toLowerCase().includes(q) ||
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.phone || '').toLowerCase().includes(q)
+      );
+      document.getElementById('usersList').innerHTML = filtered.map(u => `
+        <div class="user-row">
+          <div>
+            <strong>${u.full_name}</strong> <span class="muted">(${u.country || 'South Africa'})</span><br/>
+            <span class="muted">Deposited: ${u.deposit_balance} • Profit: ${u.profit_balance}</span><br/>
+            <span class="muted">${u.email} • ${u.phone || ''}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-sm" onclick="openTradeControl(${u.id})">Trade</button>
+            <button class="btn btn-sm btn-outline" onclick="selectUser(${u.id})">Details</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id})">Delete</button>
+          </div>
+        </div>
+      `).join('') || '<p class="muted">No users found.</p>';
+    }
+
+    function openTradeControl(id) {
+      const u = state.users.find(x => x.id === id);
+      if (!u) return;
+      activeUserId = id;
+      document.getElementById('userTradeControl').style.display = 'block';
+      document.getElementById('tradeControlTitle').textContent = `Trade Execution — ${u.full_name}`;
+      document.getElementById('apUserId').value = u.id;
+      document.getElementById('apStatus').value = u.autopilot_status || 'Inactive';
+      document.getElementById('apSpeed').value = u.autopilot_speed || 'Normal Trading (Around 22hrs)';
+      document.getElementById('apMaxProfit').value = u.autopilot_max_profit ?? 10000.11;
+      document.getElementById('mtCurDep').value = u.deposit_balance ?? 0;
+      document.getElementById('mtCurProf').value = u.profit_balance ?? 0;
+
+      const userTrades = state.trades.filter(t => t.user_id === id);
+      document.getElementById('userTradeHistory').innerHTML = userTrades.map(t => `
+        <div class="user-row">
+          <div><strong>${t.symbol}</strong> (${t.side}) • <span class="muted">${t.result || t.status}</span></div>
+          <div>${t.amount}</div>
+        </div>
+      `).join('') || '<p class="muted">No data available in table</p>';
+      document.getElementById('userTradeControl').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function saveAutopilot() {
+      if (!activeUserId) return;
+      const r = await fetch(`/api/admin/users/${activeUserId}/update`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          autopilot_status: document.getElementById('apStatus').value,
+          autopilot_speed: document.getElementById('apSpeed').value,
+          autopilot_max_profit: document.getElementById('apMaxProfit').value
+        })
+      });
+      document.getElementById('tradeCtrlMsg').textContent = r.ok ? 'Autopilot settings updated.' : 'Failed';
+      if (r.ok) await loadOverview();
+    }
+
+    async function executeAdminManualTrade() {
+      if (!activeUserId) return;
+      const r = await fetch(`/api/admin/users/${activeUserId}/manual-trade`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          trade_amount: document.getElementById('mtAmount').value,
+          trading_pair: document.getElementById('mtPair').value,
+          price_pip: document.getElementById('mtPrice').value,
+          order_type: document.getElementById('mtOrderType').value,
+          order_side: document.getElementById('mtOrderSide').value,
+          trade_result: document.getElementById('mtResult').value
+        })
+      });
+      document.getElementById('tradeCtrlMsg').textContent = r.ok ? 'Manual trade executed.' : 'Error executing trade';
+      if (r.ok) {
+        await loadOverview();
+        openTradeControl(activeUserId);
+      }
+    }
+
+    function selectUser(id) {
+      const u = state.users.find(x => x.id === id);
+      if (!u) return;
+      activeUserId = id;
+      document.getElementById('userDetailEditor').style.display = 'block';
+      document.getElementById('editorTitle').textContent = u.full_name;
+      document.getElementById('editorSub').textContent = `Country: ${u.country || 'South Africa'} • Tier: ${u.account_tier || 'Beginner'}`;
+      document.getElementById('uId').value = u.id;
+      document.getElementById('uFullName').value = u.full_name || '';
+      document.getElementById('uEmail').value = u.email || '';
+      document.getElementById('uPhone').value = u.phone || '';
+      document.getElementById('uCountry').value = u.country || '';
+      document.getElementById('uCurrency').value = u.currency || 'R ~ ZAR';
+      document.getElementById('uDeposit').value = u.deposit_balance ?? 0;
+      document.getElementById('uProfit').value = u.profit_balance ?? 0;
+      document.getElementById('uWithdrawable').value = u.withdrawable_balance ?? 0;
+      document.getElementById('uPin').value = u.withdrawal_pin || '1009';
+      document.getElementById('uWithdrawn').value = u.withdrawn_total ?? 0;
+      document.getElementById('uTrader').value = u.selected_trader || 'None';
+      document.getElementById('uSignalStatus').value = u.signal_status || 'No Signal';
+      document.getElementById('uSignalBar').value = u.signal_strength_bar || 'Off';
+      document.getElementById('uTradePct').value = u.trade_percentage ?? 0;
+      document.getElementById('uTier').value = u.account_tier || 'Beginner';
+      document.getElementById('uMode').value = u.account_mode || 'Demo';
+      document.getElementById('uShowSub').value = u.show_subscription_page || 'No';
+      document.getElementById('uShowUpgrade').value = u.show_upgrade_page || 'No';
+      document.getElementById('uShowSignal').value = u.show_signal_page || 'No';
+      document.getElementById('uBanned').value = u.is_banned || 'No';
+      document.getElementById('uPassword').value = u.plain_password_hint || '';
+      document.getElementById('userDetailEditor').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function saveUserDetails() {
+      if (!activeUserId) return;
+      const msg = document.getElementById('userSaveMsg');
+      msg.textContent = 'Updating...';
+      const payload = {
+        full_name: document.getElementById('uFullName').value,
+        email: document.getElementById('uEmail').value,
+        phone: document.getElementById('uPhone').value,
+        country: document.getElementById('uCountry').value,
+        currency: document.getElementById('uCurrency').value,
+        deposit_balance: document.getElementById('uDeposit').value,
+        profit_balance: document.getElementById('uProfit').value,
+        withdrawable_balance: document.getElementById('uWithdrawable').value,
+        withdrawal_pin: document.getElementById('uPin').value,
+        withdrawn_total: document.getElementById('uWithdrawn').value,
+        selected_trader: document.getElementById('uTrader').value,
+        signal_status: document.getElementById('uSignalStatus').value,
+        signal_strength_bar: document.getElementById('uSignalBar').value,
+        trade_percentage: document.getElementById('uTradePct').value,
+        account_tier: document.getElementById('uTier').value,
+        account_mode: document.getElementById('uMode').value,
+        show_subscription_page: document.getElementById('uShowSub').value,
+        show_upgrade_page: document.getElementById('uShowUpgrade').value,
+        show_signal_page: document.getElementById('uShowSignal').value,
+        is_banned: document.getElementById('uBanned').value,
+        password: document.getElementById('uPassword').value
+      };
+      const r = await fetch(`/api/admin/users/${activeUserId}/update`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        msg.textContent = d.error || 'Error updating user';
+        msg.className = 'msg err';
+        return;
+      }
+      msg.textContent = 'User details saved.';
+      msg.className = 'msg';
+      await loadOverview();
+    }
+
+    async function deleteUser(id) {
+      if (!confirm('Delete this user permanently?')) return;
+      await fetch(`/api/admin/users/${id}`, { method: 'DELETE', headers: authHeaders() });
+      await loadOverview();
+    }
+
+    async function runManualDeposit() {
+      if (!activeUserId) return;
+      const amount = document.getElementById('mDepAmount').value;
+      const method = document.getElementById('mDepMethod').value;
+      const r = await fetch(`/api/admin/users/${activeUserId}/manual-deposit`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ amount, method })
+      });
+      const d = await r.json();
+      const msg = document.getElementById('userSaveMsg');
+      msg.textContent = r.ok ? 'Manual deposit saved.' : (d.error || 'Failed');
+      msg.className = r.ok ? 'msg' : 'msg err';
+      if (r.ok) {
+        document.getElementById('mDepAmount').value = '';
+        await loadOverview();
+        selectUser(activeUserId);
+      }
+    }
+
+    function renderDeposits() {
+      const list = state.deposits.filter(d => (d.deposit_type || 'coin') === depositFilter);
+      document.getElementById('depositsList').innerHTML = list.map(d => `
+        <div class="user-row">
+          <div>
+            <strong>${d.full_name || d.email || 'User #' + d.user_id}</strong><br/>
+            <span class="muted">${d.method} • Amount: ${d.amount} • Ref: ${d.reference || d.gift_card_code || '—'} • ${d.status}</span>
+          </div>
+          ${d.status === 'pending' ? `<button class="btn btn-sm" onclick="approveDeposit(${d.id})">Approve</button>` : ''}
+        </div>
+      `).join('') || '<p class="muted">No deposits found.</p>';
     }
 
     async function approveDeposit(id) {
-      await fetch(`${API_BASE}/api/admin/deposits/${id}/approve`, { method: "POST", headers: headers() });
-      loadAdmin();
+      await fetch(`/api/admin/deposits/${id}/approve`, { method: 'POST', headers: authHeaders() });
+      await loadOverview();
     }
 
-    async function verifyKyc(id) {
-      await fetch(`${API_BASE}/api/admin/kyc/${id}/verify`, { method: "POST", headers: headers() });
-      loadAdmin();
+    function renderWithdrawals() {
+      document.getElementById('withdrawalsList').innerHTML = state.withdrawals.map(w => `
+        <div class="user-row">
+          <div>
+            <strong>${w.full_name || w.email || 'User #' + w.user_id}</strong> <span class="muted">(${w.country || 'South Africa'})</span><br/>
+            <span class="muted">${w.method} • ${w.amount} • ${w.status} • Ref: ${w.reference || ''}</span><br/>
+            <span class="muted">Wallet: ${w.wallet_address || '—'}</span>
+          </div>
+          <button class="btn btn-sm" onclick="editWithdrawal(${w.id})">Edit / Payload</button>
+        </div>
+      `).join('') || '<p class="muted">No withdrawals yet.</p>';
     }
 
-    async function updateBal(id) {
-      await fetch(`${API_BASE}/api/admin/users/${id}/balance`, {
-        method: "POST",
-        headers: headers(),
+    function editWithdrawal(id) {
+      const w = state.withdrawals.find(x => x.id === id);
+      if (!w) return;
+      activeWithdrawalId = id;
+      document.getElementById('withdrawalEditor').style.display = 'block';
+      document.getElementById('wUserTitle').textContent = `${w.full_name || 'User'} — Transaction Payload`;
+      document.getElementById('wUserId').value = w.user_id;
+      document.getElementById('wId').value = w.id;
+      document.getElementById('wPhone').value = w.phone || '';
+      document.getElementById('wCurDep').value = w.deposit_balance ?? 0;
+      document.getElementById('wCurProf').value = w.profit_balance ?? 0;
+      document.getElementById('wWallet').value = w.wallet_address || '';
+      document.getElementById('wPaypal').value = w.paypal_email || '';
+      document.getElementById('wAccName').value = w.account_name || '';
+      document.getElementById('wAccNum').value = w.account_number || '';
+      document.getElementById('wBankName').value = w.bank_name || '';
+      document.getElementById('wMethod').value = w.method || 'Ethereum Withdrawal';
+      document.getElementById('wAmount').value = w.amount ?? 0;
+      document.getElementById('wStatus').value = w.status || 'Pending';
+      document.getElementById('withdrawalEditor').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function saveWithdrawal() {
+      if (!activeWithdrawalId) return;
+      const msg = document.getElementById('wSaveMsg');
+      msg.textContent = 'Saving...';
+      const r = await fetch(`/api/admin/withdrawals/${activeWithdrawalId}/update`, {
+        method: 'POST',
+        headers: authHeaders(),
         body: JSON.stringify({
-          depositBalance: Number(document.getElementById(`dep_${id}`).value),
-          profitBalance: Number(document.getElementById(`prof_${id}`).value)
+          wallet_address: document.getElementById('wWallet').value,
+          paypal_email: document.getElementById('wPaypal').value,
+          account_name: document.getElementById('wAccName').value,
+          account_number: document.getElementById('wAccNum').value,
+          bank_name: document.getElementById('wBankName').value,
+          method: document.getElementById('wMethod').value,
+          amount: document.getElementById('wAmount').value,
+          status: document.getElementById('wStatus').value
         })
       });
-      alert("Balance updated");
-      loadAdmin();
+      const d = await r.json();
+      msg.textContent = r.ok ? 'Withdrawal address & details saved.' : (d.error || 'Error');
+      msg.className = r.ok ? 'msg' : 'msg err';
+      if (r.ok) await loadOverview();
+    }
+
+    async function savePricing() {
+      const val = document.getElementById('pricingJson').value;
+      const r = await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ [pricingKey]: val })
+      });
+      document.getElementById('pricingMsg').textContent = r.ok ? 'Saved.' : 'Error saving';
+      if (r.ok) await loadOverview();
+    }
+
+    async function createPool() {
+      const r = await fetch('/api/admin/pools', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          coin: document.getElementById('poolCoin').value,
+          apy: document.getElementById('poolApy').value,
+          duration_days: document.getElementById('poolDays').value,
+          min_amount: document.getElementById('poolMin').value
+        })
+      });
+      document.getElementById('poolMsg').textContent = r.ok ? 'Pool created.' : 'Error';
+      if (r.ok) await loadOverview();
+    }
+
+    function renderPools() {
+      document.getElementById('poolsList').innerHTML = state.pools.map(p => `
+        <div class="user-row">
+          <div><strong>${p.coin}</strong> • APY: ${p.apy}% • ${p.duration_days} Days</div>
+          <div class="muted">Min: ${p.min_amount}</div>
+        </div>
+      `).join('') || '<p class="muted">No pools created yet.</p>';
+    }
+
+    function renderStakings() {
+      document.getElementById('stakingsList').innerHTML = state.stakings.map(s => `
+        <div class="user-row">
+          <div><strong>${s.full_name || s.email}</strong> • ${s.coin}</div>
+          <div>${s.amount} (${s.status})</div>
+        </div>
+      `).join('') || '<p class="muted">No active stakings.</p>';
+    }
+
+    async function saveWallets() {
+      const r = await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          btc_wallet: document.getElementById('setBtc').value,
+          eth_wallet: document.getElementById('setEth').value,
+          usdt_wallet: document.getElementById('setUsdt').value
+        })
+      });
+      document.getElementById('walletMsg').textContent = r.ok ? 'Wallet addresses saved.' : 'Error';
+      if (r.ok) await loadOverview();
+    }
+
+    if (adminToken || adminKeyVal) {
+      loadOverview().then(() => openTab('dashboard')).catch(() => openTab('auth'));
     }
   </script>
 </body>
