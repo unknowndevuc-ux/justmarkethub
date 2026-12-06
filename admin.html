@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Justmarkethub — Admin Panel</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; background: #050a14; color: #f8fafc; margin: 0; padding: 1.5rem; }
+    .wrap { max-width: 1000px; margin: 0 auto; }
+    .card { background: #0e172a; border: 1px solid rgba(148,163,184,0.16); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.25rem; }
+    input { background: #070d19; border: 1px solid rgba(148,163,184,0.2); color: #fff; padding: 0.6rem 0.8rem; border-radius: 8px; }
+    button { background: linear-gradient(135deg, #00d2ff, #00f5a0); color: #04101d; font-weight: 700; border: none; padding: 0.6rem 1rem; border-radius: 8px; cursor: pointer; }
+    .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid rgba(148,163,184,0.12); }
+    .muted { color: #94a3b8; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Justmarkethub Admin Control</h1>
+    <div class="card" style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+      <input id="adminKey" type="password" placeholder="Admin Key (default: admin12345)" value="admin12345" />
+      <button onclick="loadAdmin()">Load Platform Data</button>
+    </div>
+
+    <div class="card">
+      <h3>Pending Deposits</h3>
+      <div id="depositsBox" class="muted">Click "Load Platform Data" to view.</div>
+    </div>
+
+    <div class="card">
+      <h3>KYC Submissions</h3>
+      <div id="kycBox" class="muted">Click "Load Platform Data" to view.</div>
+    </div>
+
+    <div class="card">
+      <h3>Registered Users &amp; Balances</h3>
+      <div id="usersBox" class="muted">Click "Load Platform Data" to view.</div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = window.location.origin;
+
+    function headers() {
+      return {
+        "Content-Type": "application/json",
+        "x-admin-key": document.getElementById("adminKey").value
+      };
+    }
+
+    async function loadAdmin() {
+      const res = await fetch(`${API_BASE}/api/admin/overview`, { headers: headers() });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || "Unauthorized");
+
+      document.getElementById("depositsBox").innerHTML = data.deposits.length
+        ? data.deposits.map(d => `
+          <div class="row">
+            <div><strong>${d.full_name}</strong> (${d.email}) — $${d.amount} via ${d.method} [${d.status}]</div>
+            ${d.status === "Pending" ? `<button onclick="approveDeposit(${d.id})">Approve</button>` : ""}
+          </div>`).join("")
+        : "No deposits yet.";
+
+      document.getElementById("kycBox").innerHTML = data.kycs.length
+        ? data.kycs.map(k => `
+          <div class="row">
+            <div><strong>${k.full_name}</strong> — ${k.document_type} (${k.document_number}) [${k.status}]
+              <a href="${API_BASE}${k.file_path}" target="_blank" style="color:#00d2ff; margin-left:8px;">View Doc</a>
+            </div>
+            ${k.status !== "Verified" ? `<button onclick="verifyKyc(${k.id})">Verify KYC</button>` : ""}
+          </div>`).join("")
+        : "No KYC submissions yet.";
+
+      document.getElementById("usersBox").innerHTML = data.users.length
+        ? data.users.map(u => `
+          <div class="row">
+            <div><strong>${u.full_name}</strong> (${u.email}) • KYC: ${u.kyc_status}</div>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+              <input id="dep_${u.id}" type="number" step="0.01" value="${u.deposit_balance}" style="width:110px;" />
+              <input id="prof_${u.id}" type="number" step="0.01" value="${u.profit_balance}" style="width:110px;" />
+              <button onclick="updateBal(${u.id})">Save</button>
+            </div>
+          </div>`).join("")
+        : "No users registered yet.";
+    }
+
+    async function approveDeposit(id) {
+      await fetch(`${API_BASE}/api/admin/deposits/${id}/approve`, { method: "POST", headers: headers() });
+      loadAdmin();
+    }
+
+    async function verifyKyc(id) {
+      await fetch(`${API_BASE}/api/admin/kyc/${id}/verify`, { method: "POST", headers: headers() });
+      loadAdmin();
+    }
+
+    async function updateBal(id) {
+      await fetch(`${API_BASE}/api/admin/users/${id}/balance`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({
+          depositBalance: Number(document.getElementById(`dep_${id}`).value),
+          profitBalance: Number(document.getElementById(`prof_${id}`).value)
+        })
+      });
+      alert("Balance updated");
+      loadAdmin();
+    }
+  </script>
+</body>
+</html>
