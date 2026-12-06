@@ -75,7 +75,6 @@
     <button id="topUsersBtn" class="btn btn-sm" style="margin-top:0;display:none" onclick="openTab('users')">Users</button>
   </div>
 
-  <!-- Sidebar Drawer (Hidden until signed in) -->
   <div id="drawer" class="drawer" style="display:none">
     <button class="nav-item active" onclick="openTab('dashboard', this)">Dashboard</button>
     <button class="nav-item" onclick="openTab('verified', this)">Verified Users</button>
@@ -102,7 +101,6 @@
   </div>
 
   <div class="wrap">
-    <!-- Admin Login Card (Only visible before authentication) -->
     <div id="tab-auth" class="card" style="max-width:460px;margin:32px auto">
       <h3>Sign In to Admin Account</h3>
       <p class="muted">Enter your admin email address and password to access the control panel.</p>
@@ -114,9 +112,7 @@
       <div id="authMsg" class="msg"></div>
     </div>
 
-    <!-- PROTECTED ADMIN WORKSPACE (Strictly hidden until email + password login succeeds) -->
     <div id="adminWorkspace" style="display:none">
-      <!-- Dashboard -->
       <div id="tab-dashboard" style="display:none">
         <div class="grid-2">
           <div class="card"><div class="muted">Total Users</div><h2 id="statTotal">0</h2></div>
@@ -130,7 +126,6 @@
         </div>
       </div>
 
-      <!-- Verified / Unverified / All Users -->
       <div id="tab-users" style="display:none">
         <div class="card">
           <h3 id="usersHeading">Users</h3>
@@ -138,7 +133,6 @@
           <div id="usersList"></div>
         </div>
 
-        <!-- User Trade Execution (Autopilot + Manual) -->
         <div id="userTradeControl" class="card" style="display:none">
           <h3 id="tradeControlTitle">User Trade Control</h3>
           <h4>Autopilot Trade Execution</h4>
@@ -206,7 +200,6 @@
           <div id="userTradeHistory"></div>
         </div>
 
-        <!-- Full User Details Editor -->
         <div id="userDetailEditor" class="card" style="display:none">
           <h3 id="editorTitle">User Details</h3>
           <div class="muted" id="editorSub"></div>
@@ -314,13 +307,11 @@
         </div>
       </div>
 
-      <!-- Coin Deposits & Gift Card Deposits -->
       <div id="tab-deposits" class="card" style="display:none">
         <h3 id="depositsHeading">Deposits</h3>
         <div id="depositsList"></div>
       </div>
 
-      <!-- Withdrawals with Editable Destination Address -->
       <div id="tab-withdrawals" class="card" style="display:none">
         <h3>Withdrawals</h3>
         <div id="withdrawalsList"></div>
@@ -369,7 +360,6 @@
         </div>
       </div>
 
-      <!-- Pricing Settings -->
       <div id="tab-pricing" class="card" style="display:none">
         <h3 id="pricingHeading">Pricing Settings</h3>
         <label>Plans Configuration (JSON)</label>
@@ -378,7 +368,6 @@
         <div id="pricingMsg" class="msg"></div>
       </div>
 
-      <!-- Pool Setup -->
       <div id="tab-pool-setup" class="card" style="display:none">
         <h3>Coin Staking — Pool Setup</h3>
         <label>Coin</label>
@@ -395,13 +384,11 @@
         <div id="poolsList"></div>
       </div>
 
-      <!-- Stakings -->
       <div id="tab-stakings" class="card" style="display:none">
         <h3>Active User Stakings</h3>
         <div id="stakingsList"></div>
       </div>
 
-      <!-- Platform Wallet Addresses -->
       <div id="tab-wallets" class="card" style="display:none">
         <h3>Platform Deposit Wallet Addresses</h3>
         <label>Bitcoin (BTC) Address</label>
@@ -891,7 +878,6 @@
       if (r.ok) await loadOverview();
     }
 
-    // Verify existing session token on page load; otherwise remain locked on login form
     if (adminToken) {
       loadOverview()
         .then(() => {

@@ -29,9 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_banned VARCHAR(10) DEFAULT 'No',
   kyc_status VARCHAR(30) DEFAULT 'Not Verified',
   kyc_doc_path TEXT,
-  otp_code VARCHAR(10),
-  otp_expires_at TIMESTAMP,
-  is_verified BOOLEAN DEFAULT FALSE,
+  is_verified BOOLEAN DEFAULT TRUE,
   created_at TIMESTAMP DEFAULT NOW()
 );
 
