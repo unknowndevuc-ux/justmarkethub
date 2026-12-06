@@ -69,13 +69,14 @@
 <body>
   <div class="topbar">
     <div style="display:flex;align-items:center;gap:10px">
-      <button class="menu-btn" onclick="toggleDrawer()">☰</button>
+      <button id="menuBtn" class="menu-btn" style="display:none" onclick="toggleDrawer()">☰</button>
       <div class="brand">▲ Justmarkethub</div>
     </div>
-    <button class="btn btn-sm" style="margin-top:0" onclick="openTab('users')">Users</button>
+    <button id="topUsersBtn" class="btn btn-sm" style="margin-top:0;display:none" onclick="openTab('users')">Users</button>
   </div>
 
-  <div id="drawer" class="drawer">
+  <!-- Sidebar Drawer (Hidden until signed in) -->
+  <div id="drawer" class="drawer" style="display:none">
     <button class="nav-item active" onclick="openTab('dashboard', this)">Dashboard</button>
     <button class="nav-item" onclick="openTab('verified', this)">Verified Users</button>
     <button class="nav-item" onclick="openTab('unverified', this)">Unverified Users</button>
@@ -97,328 +98,326 @@
 
     <div class="nav-group">More</div>
     <button class="nav-item" onclick="openTab('wallets', this)">Wallet Addresses</button>
-    <button class="nav-item" onclick="openTab('auth', this)">Password & Security</button>
     <button class="nav-item" onclick="adminLogout()">Logout</button>
   </div>
 
   <div class="wrap">
-    <!-- Auth Card -->
-    <div id="tab-auth" class="card">
+    <!-- Admin Login Card (Only visible before authentication) -->
+    <div id="tab-auth" class="card" style="max-width:460px;margin:32px auto">
       <h3>Sign In to Admin Account</h3>
+      <p class="muted">Enter your admin email address and password to access the control panel.</p>
       <label>Admin Email</label>
-      <input id="adminEmail" type="email" value="support@justmarkethub.com" />
+      <input id="adminEmail" type="email" placeholder="support@justmarkethub.com" />
       <label>Password</label>
       <input id="adminPass" type="password" placeholder="Enter admin password" />
-      <label>Or Admin Key (x-admin-key)</label>
-      <input id="adminKey" type="text" placeholder="Enter ADMIN_KEY" />
-      <button class="btn" onclick="adminLogin()">→ Login</button>
+      <button class="btn" style="width:100%" onclick="adminLogin()">→ Login</button>
       <div id="authMsg" class="msg"></div>
     </div>
 
-    <!-- Dashboard -->
-    <div id="tab-dashboard" style="display:none">
-      <div class="grid-2">
-        <div class="card"><div class="muted">Total Users</div><h2 id="statTotal">0</h2></div>
-        <div class="card"><div class="muted">Verified Users</div><h2 id="statVerified">0</h2></div>
-        <div class="card"><div class="muted">Unverified Users</div><h2 id="statUnverified">0</h2></div>
-        <div class="card"><div class="muted">Suspended Users</div><h2 id="statBanned">0</h2></div>
-      </div>
-      <div class="card">
-        <h3>Recent Transactions</h3>
-        <div id="recentTxList"></div>
-      </div>
-    </div>
-
-    <!-- Verified / Unverified / All Users -->
-    <div id="tab-users" style="display:none">
-      <div class="card">
-        <h3 id="usersHeading">Users</h3>
-        <input id="userSearch" placeholder="Search by name, email, or phone..." oninput="renderUsersList()" style="margin-bottom:12px" />
-        <div id="usersList"></div>
-      </div>
-
-      <!-- User Trade Execution (Autopilot + Manual) -->
-      <div id="userTradeControl" class="card" style="display:none">
-        <h3 id="tradeControlTitle">User Trade Control</h3>
-        <h4>Autopilot Trade Execution</h4>
-        <label>User ID</label>
-        <input id="apUserId" disabled />
-        <label>Trading Status</label>
-        <select id="apStatus">
-          <option value="Inactive">Inactive</option>
-          <option value="Active">Active</option>
-        </select>
-        <label>Trading Speed</label>
-        <select id="apSpeed">
-          <option value="Normal Trading (Around 22hrs)">Normal Trading (Around 22hrs)</option>
-          <option value="Fast Trading (Around 6hrs)">Fast Trading (Around 6hrs)</option>
-          <option value="Turbo Trading (Around 1hr)">Turbo Trading (Around 1hr)</option>
-        </select>
-        <label>Max Profit</label>
-        <input id="apMaxProfit" type="number" step="0.01" value="10000.11" />
-        <p class="muted">Trading will stop automatically once the account hits 95% of the Max profit</p>
-        <button class="btn" onclick="saveAutopilot()">→ Trade With Ai</button>
-
-        <hr style="border-color:var(--border);margin:22px 0" />
-        <h4>Manual Trade Execution</h4>
+    <!-- PROTECTED ADMIN WORKSPACE (Strictly hidden until email + password login succeeds) -->
+    <div id="adminWorkspace" style="display:none">
+      <!-- Dashboard -->
+      <div id="tab-dashboard" style="display:none">
         <div class="grid-2">
-          <div>
-            <label>Total Deposit</label>
-            <input id="mtCurDep" disabled />
-          </div>
-          <div>
-            <label>Current Profit</label>
-            <input id="mtCurProf" disabled />
-          </div>
+          <div class="card"><div class="muted">Total Users</div><h2 id="statTotal">0</h2></div>
+          <div class="card"><div class="muted">Verified Users</div><h2 id="statVerified">0</h2></div>
+          <div class="card"><div class="muted">Unverified Users</div><h2 id="statUnverified">0</h2></div>
+          <div class="card"><div class="muted">Suspended Users</div><h2 id="statBanned">0</h2></div>
         </div>
-        <label>Trade Amount</label>
-        <input id="mtAmount" type="number" step="0.01" placeholder="0.00" />
-        <div class="grid-2">
-          <div>
-            <label>Trading Pair</label>
-            <input id="mtPair" value="USD/JPY" />
-          </div>
-          <div>
-            <label>Price (PIP)</label>
-            <input id="mtPrice" type="number" step="0.00001" value="1.16852" />
-          </div>
+        <div class="card">
+          <h3>Recent Transactions</h3>
+          <div id="recentTxList"></div>
         </div>
-        <label>Order Type</label>
-        <select id="mtOrderType">
-          <option value="Market Order">Market Order</option>
-          <option value="Limit Order">Limit Order</option>
-        </select>
-        <label>Order Side</label>
-        <select id="mtOrderSide">
-          <option value="Buy">Buy</option>
-          <option value="Sell">Sell</option>
-        </select>
-        <label>Trade Result</label>
-        <select id="mtResult">
-          <option value="Profit">Profit</option>
-          <option value="Loss">Loss</option>
-        </select>
-        <button class="btn" onclick="executeAdminManualTrade()">→ Execute Trade</button>
-        <div id="tradeCtrlMsg" class="msg"></div>
-
-        <h4 style="margin-top:20px">Trade History</h4>
-        <div id="userTradeHistory"></div>
       </div>
 
-      <!-- Full User Details Editor -->
-      <div id="userDetailEditor" class="card" style="display:none">
-        <h3 id="editorTitle">User Details</h3>
-        <div class="muted" id="editorSub"></div>
-
-        <h4>Personal Details</h4>
-        <label>User ID</label>
-        <input id="uId" disabled />
-        <label>Fullname</label>
-        <input id="uFullName" />
-        <label>Email</label>
-        <input id="uEmail" />
-        <label>Phone Number</label>
-        <input id="uPhone" />
-        <label>Country</label>
-        <input id="uCountry" />
-
-        <h4>Financial Details</h4>
-        <label>User Currency</label>
-        <input id="uCurrency" value="R ~ ZAR" />
-        <label>Total Deposit</label>
-        <input id="uDeposit" type="number" step="0.01" />
-        <label>Current Profit</label>
-        <input id="uProfit" type="number" step="0.01" />
-        <label>Withdrawable</label>
-        <input id="uWithdrawable" type="number" step="0.01" />
-        <label>Withdrawal PIN</label>
-        <input id="uPin" />
-        <label>Withdrawn</label>
-        <input id="uWithdrawn" type="number" step="0.01" />
-        <button class="btn" onclick="saveUserDetails()">→ Update</button>
-
-        <hr style="border-color:var(--border);margin:22px 0" />
-        <h4>Manual Deposit</h4>
-        <label>Deposit Method</label>
-        <select id="mDepMethod">
-          <option>Bitcoin Deposit</option>
-          <option>Ethereum Deposit</option>
-          <option>USDT Deposit</option>
-          <option>Bank Transfer</option>
-        </select>
-        <label>Deposit Amount</label>
-        <input id="mDepAmount" type="number" step="0.01" placeholder="0.00" />
-        <button class="btn" onclick="runManualDeposit()">→ Save</button>
-
-        <hr style="border-color:var(--border);margin:22px 0" />
-        <h4>Trading Settings</h4>
-        <label>Select Trader</label>
-        <select id="uTrader">
-          <option value="None">None</option>
-          <option value="Alex Mercer">Alex Mercer</option>
-          <option value="Elena Vance">Elena Vance</option>
-          <option value="Marcus Sterling">Marcus Sterling</option>
-        </select>
-        <label>Signal Status</label>
-        <select id="uSignalStatus">
-          <option value="No Signal">No Signal</option>
-          <option value="Active Buy">Active Buy</option>
-          <option value="Active Sell">Active Sell</option>
-        </select>
-        <label>Signal Strength Bar</label>
-        <select id="uSignalBar">
-          <option value="Off">Off</option>
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
-        </select>
-        <label>Trade Percentage (%)</label>
-        <input id="uTradePct" type="number" step="0.01" value="0" />
-        <label>Account Tier</label>
-        <select id="uTier">
-          <option value="Beginner">Beginner</option>
-          <option value="Standard">Standard</option>
-          <option value="VIP">VIP</option>
-        </select>
-        <label>Account Mode</label>
-        <select id="uMode">
-          <option value="Demo">Demo</option>
-          <option value="Live">Live</option>
-        </select>
-        <button class="btn" onclick="saveUserDetails()">→ Update</button>
-
-        <hr style="border-color:var(--border);margin:22px 0" />
-        <h4>Feature & Pages Visibility</h4>
-        <label>Show Subscription Page?</label>
-        <select id="uShowSub"><option value="No">No</option><option value="Yes">Yes</option></select>
-        <label>Show Account Upgrade Page?</label>
-        <select id="uShowUpgrade"><option value="No">No</option><option value="Yes">Yes</option></select>
-        <label>Show Signal Page?</label>
-        <select id="uShowSignal"><option value="No">No</option><option value="Yes">Yes</option></select>
-        <button class="btn" onclick="saveUserDetails()">→ Update</button>
-
-        <hr style="border-color:var(--border);margin:22px 0" />
-        <h4>Account Lock</h4>
-        <label>Ban Account?</label>
-        <select id="uBanned"><option value="No">No</option><option value="Yes">Yes</option></select>
-        <button class="btn" onclick="saveUserDetails()">→ Update</button>
-
-        <hr style="border-color:var(--border);margin:22px 0" />
-        <h4>Password Details</h4>
-        <label>Current Password</label>
-        <input id="uPassword" type="text" placeholder="Leave blank to keep current password" />
-        <button class="btn" onclick="saveUserDetails()">→ Update</button>
-
-        <div id="userSaveMsg" class="msg"></div>
-      </div>
-    </div>
-
-    <!-- Coin Deposits & Gift Card Deposits -->
-    <div id="tab-deposits" class="card" style="display:none">
-      <h3 id="depositsHeading">Deposits</h3>
-      <div id="depositsList"></div>
-    </div>
-
-    <!-- Withdrawals with Editable Destination Address -->
-    <div id="tab-withdrawals" class="card" style="display:none">
-      <h3>Withdrawals</h3>
-      <div id="withdrawalsList"></div>
-
-      <div id="withdrawalEditor" class="card" style="display:none;background:var(--input);margin-top:14px">
-        <h4 id="wUserTitle">Transaction Payload & Details</h4>
-        <label>User ID</label>
-        <input id="wUserId" disabled />
-        <label>Transaction ID</label>
-        <input id="wId" disabled />
-        <label>Phone</label>
-        <input id="wPhone" disabled />
-        <div class="grid-2">
-          <div>
-            <label>Current Deposit</label>
-            <input id="wCurDep" disabled />
-          </div>
-          <div>
-            <label>Current Profit</label>
-            <input id="wCurProf" disabled />
-          </div>
+      <!-- Verified / Unverified / All Users -->
+      <div id="tab-users" style="display:none">
+        <div class="card">
+          <h3 id="usersHeading">Users</h3>
+          <input id="userSearch" placeholder="Search by name, email, or phone..." oninput="renderUsersList()" style="margin-bottom:12px" />
+          <div id="usersList"></div>
         </div>
-        <label>Wallet Address (Editable)</label>
-        <input id="wWallet" placeholder="Enter wallet address" />
-        <label>PayPal Email (Editable)</label>
-        <input id="wPaypal" placeholder="Enter PayPal email" />
-        <label>Account Name (Editable)</label>
-        <input id="wAccName" placeholder="Enter account name" />
-        <label>Account Number (Editable)</label>
-        <input id="wAccNum" placeholder="Enter account number" />
-        <label>Bank Name (Editable)</label>
-        <input id="wBankName" placeholder="Enter bank name" />
-        <label>Transaction Method</label>
-        <input id="wMethod" />
-        <label>Transaction Amount</label>
-        <input id="wAmount" type="number" step="0.01" />
-        <label>Transaction Status</label>
-        <select id="wStatus">
-          <option value="Pending">Pending</option>
-          <option value="Approved">Approved</option>
-          <option value="Completed">Completed</option>
-          <option value="Rejected">Rejected</option>
-        </select>
-        <button class="btn" onclick="saveWithdrawal()">→ Update</button>
-        <div id="wSaveMsg" class="msg"></div>
+
+        <!-- User Trade Execution (Autopilot + Manual) -->
+        <div id="userTradeControl" class="card" style="display:none">
+          <h3 id="tradeControlTitle">User Trade Control</h3>
+          <h4>Autopilot Trade Execution</h4>
+          <label>User ID</label>
+          <input id="apUserId" disabled />
+          <label>Trading Status</label>
+          <select id="apStatus">
+            <option value="Inactive">Inactive</option>
+            <option value="Active">Active</option>
+          </select>
+          <label>Trading Speed</label>
+          <select id="apSpeed">
+            <option value="Normal Trading (Around 22hrs)">Normal Trading (Around 22hrs)</option>
+            <option value="Fast Trading (Around 6hrs)">Fast Trading (Around 6hrs)</option>
+            <option value="Turbo Trading (Around 1hr)">Turbo Trading (Around 1hr)</option>
+          </select>
+          <label>Max Profit</label>
+          <input id="apMaxProfit" type="number" step="0.01" value="10000.11" />
+          <p class="muted">Trading will stop automatically once the account hits 95% of the Max profit</p>
+          <button class="btn" onclick="saveAutopilot()">→ Trade With Ai</button>
+
+          <hr style="border-color:var(--border);margin:22px 0" />
+          <h4>Manual Trade Execution</h4>
+          <div class="grid-2">
+            <div>
+              <label>Total Deposit</label>
+              <input id="mtCurDep" disabled />
+            </div>
+            <div>
+              <label>Current Profit</label>
+              <input id="mtCurProf" disabled />
+            </div>
+          </div>
+          <label>Trade Amount</label>
+          <input id="mtAmount" type="number" step="0.01" placeholder="0.00" />
+          <div class="grid-2">
+            <div>
+              <label>Trading Pair</label>
+              <input id="mtPair" value="USD/JPY" />
+            </div>
+            <div>
+              <label>Price (PIP)</label>
+              <input id="mtPrice" type="number" step="0.00001" value="1.16852" />
+            </div>
+          </div>
+          <label>Order Type</label>
+          <select id="mtOrderType">
+            <option value="Market Order">Market Order</option>
+            <option value="Limit Order">Limit Order</option>
+          </select>
+          <label>Order Side</label>
+          <select id="mtOrderSide">
+            <option value="Buy">Buy</option>
+            <option value="Sell">Sell</option>
+          </select>
+          <label>Trade Result</label>
+          <select id="mtResult">
+            <option value="Profit">Profit</option>
+            <option value="Loss">Loss</option>
+          </select>
+          <button class="btn" onclick="executeAdminManualTrade()">→ Execute Trade</button>
+          <div id="tradeCtrlMsg" class="msg"></div>
+
+          <h4 style="margin-top:20px">Trade History</h4>
+          <div id="userTradeHistory"></div>
+        </div>
+
+        <!-- Full User Details Editor -->
+        <div id="userDetailEditor" class="card" style="display:none">
+          <h3 id="editorTitle">User Details</h3>
+          <div class="muted" id="editorSub"></div>
+
+          <h4>Personal Details</h4>
+          <label>User ID</label>
+          <input id="uId" disabled />
+          <label>Fullname</label>
+          <input id="uFullName" />
+          <label>Email</label>
+          <input id="uEmail" />
+          <label>Phone Number</label>
+          <input id="uPhone" />
+          <label>Country</label>
+          <input id="uCountry" />
+
+          <h4>Financial Details</h4>
+          <label>User Currency</label>
+          <input id="uCurrency" value="R ~ ZAR" />
+          <label>Total Deposit</label>
+          <input id="uDeposit" type="number" step="0.01" />
+          <label>Current Profit</label>
+          <input id="uProfit" type="number" step="0.01" />
+          <label>Withdrawable</label>
+          <input id="uWithdrawable" type="number" step="0.01" />
+          <label>Withdrawal PIN</label>
+          <input id="uPin" />
+          <label>Withdrawn</label>
+          <input id="uWithdrawn" type="number" step="0.01" />
+          <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+          <hr style="border-color:var(--border);margin:22px 0" />
+          <h4>Manual Deposit</h4>
+          <label>Deposit Method</label>
+          <select id="mDepMethod">
+            <option>Bitcoin Deposit</option>
+            <option>Ethereum Deposit</option>
+            <option>USDT Deposit</option>
+            <option>Bank Transfer</option>
+          </select>
+          <label>Deposit Amount</label>
+          <input id="mDepAmount" type="number" step="0.01" placeholder="0.00" />
+          <button class="btn" onclick="runManualDeposit()">→ Save</button>
+
+          <hr style="border-color:var(--border);margin:22px 0" />
+          <h4>Trading Settings</h4>
+          <label>Select Trader</label>
+          <select id="uTrader">
+            <option value="None">None</option>
+            <option value="Alex Mercer">Alex Mercer</option>
+            <option value="Elena Vance">Elena Vance</option>
+            <option value="Marcus Sterling">Marcus Sterling</option>
+          </select>
+          <label>Signal Status</label>
+          <select id="uSignalStatus">
+            <option value="No Signal">No Signal</option>
+            <option value="Active Buy">Active Buy</option>
+            <option value="Active Sell">Active Sell</option>
+          </select>
+          <label>Signal Strength Bar</label>
+          <select id="uSignalBar">
+            <option value="Off">Off</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+          </select>
+          <label>Trade Percentage (%)</label>
+          <input id="uTradePct" type="number" step="0.01" value="0" />
+          <label>Account Tier</label>
+          <select id="uTier">
+            <option value="Beginner">Beginner</option>
+            <option value="Standard">Standard</option>
+            <option value="VIP">VIP</option>
+          </select>
+          <label>Account Mode</label>
+          <select id="uMode">
+            <option value="Demo">Demo</option>
+            <option value="Live">Live</option>
+          </select>
+          <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+          <hr style="border-color:var(--border);margin:22px 0" />
+          <h4>Feature & Pages Visibility</h4>
+          <label>Show Subscription Page?</label>
+          <select id="uShowSub"><option value="No">No</option><option value="Yes">Yes</option></select>
+          <label>Show Account Upgrade Page?</label>
+          <select id="uShowUpgrade"><option value="No">No</option><option value="Yes">Yes</option></select>
+          <label>Show Signal Page?</label>
+          <select id="uShowSignal"><option value="No">No</option><option value="Yes">Yes</option></select>
+          <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+          <hr style="border-color:var(--border);margin:22px 0" />
+          <h4>Account Lock</h4>
+          <label>Ban Account?</label>
+          <select id="uBanned"><option value="No">No</option><option value="Yes">Yes</option></select>
+          <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+          <hr style="border-color:var(--border);margin:22px 0" />
+          <h4>Password Details</h4>
+          <label>Current Password</label>
+          <input id="uPassword" type="text" placeholder="Leave blank to keep current password" />
+          <button class="btn" onclick="saveUserDetails()">→ Update</button>
+
+          <div id="userSaveMsg" class="msg"></div>
+        </div>
       </div>
-    </div>
 
-    <!-- Pricing Settings -->
-    <div id="tab-pricing" class="card" style="display:none">
-      <h3 id="pricingHeading">Pricing Settings</h3>
-      <label>Plans Configuration (JSON)</label>
-      <textarea id="pricingJson" rows="7"></textarea>
-      <button class="btn" onclick="savePricing()">→ Save Pricing</button>
-      <div id="pricingMsg" class="msg"></div>
-    </div>
+      <!-- Coin Deposits & Gift Card Deposits -->
+      <div id="tab-deposits" class="card" style="display:none">
+        <h3 id="depositsHeading">Deposits</h3>
+        <div id="depositsList"></div>
+      </div>
 
-    <!-- Pool Setup -->
-    <div id="tab-pool-setup" class="card" style="display:none">
-      <h3>Coin Staking — Pool Setup</h3>
-      <label>Coin</label>
-      <input id="poolCoin" value="USDT" />
-      <label>APY (%)</label>
-      <input id="poolApy" type="number" step="0.01" value="15" />
-      <label>Duration (Days)</label>
-      <input id="poolDays" type="number" value="30" />
-      <label>Minimum Amount</label>
-      <input id="poolMin" type="number" step="0.01" value="100" />
-      <button class="btn" onclick="createPool()">→ Create Pool</button>
-      <div id="poolMsg" class="msg"></div>
-      <h4 style="margin-top:18px">Active Pools</h4>
-      <div id="poolsList"></div>
-    </div>
+      <!-- Withdrawals with Editable Destination Address -->
+      <div id="tab-withdrawals" class="card" style="display:none">
+        <h3>Withdrawals</h3>
+        <div id="withdrawalsList"></div>
 
-    <!-- Stakings -->
-    <div id="tab-stakings" class="card" style="display:none">
-      <h3>Active User Stakings</h3>
-      <div id="stakingsList"></div>
-    </div>
+        <div id="withdrawalEditor" class="card" style="display:none;background:var(--input);margin-top:14px">
+          <h4 id="wUserTitle">Transaction Payload & Details</h4>
+          <label>User ID</label>
+          <input id="wUserId" disabled />
+          <label>Transaction ID</label>
+          <input id="wId" disabled />
+          <label>Phone</label>
+          <input id="wPhone" disabled />
+          <div class="grid-2">
+            <div>
+              <label>Current Deposit</label>
+              <input id="wCurDep" disabled />
+            </div>
+            <div>
+              <label>Current Profit</label>
+              <input id="wCurProf" disabled />
+            </div>
+          </div>
+          <label>Wallet Address (Editable)</label>
+          <input id="wWallet" placeholder="Enter wallet address" />
+          <label>PayPal Email (Editable)</label>
+          <input id="wPaypal" placeholder="Enter PayPal email" />
+          <label>Account Name (Editable)</label>
+          <input id="wAccName" placeholder="Enter account name" />
+          <label>Account Number (Editable)</label>
+          <input id="wAccNum" placeholder="Enter account number" />
+          <label>Bank Name (Editable)</label>
+          <input id="wBankName" placeholder="Enter bank name" />
+          <label>Transaction Method</label>
+          <input id="wMethod" />
+          <label>Transaction Amount</label>
+          <input id="wAmount" type="number" step="0.01" />
+          <label>Transaction Status</label>
+          <select id="wStatus">
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Completed">Completed</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+          <button class="btn" onclick="saveWithdrawal()">→ Update</button>
+          <div id="wSaveMsg" class="msg"></div>
+        </div>
+      </div>
 
-    <!-- Platform Wallet Addresses -->
-    <div id="tab-wallets" class="card" style="display:none">
-      <h3>Platform Deposit Wallet Addresses</h3>
-      <label>Bitcoin (BTC) Address</label>
-      <input id="setBtc" />
-      <label>Ethereum (ETH) Address</label>
-      <input id="setEth" />
-      <label>USDT (TRC20) Address</label>
-      <input id="setUsdt" />
-      <button class="btn" onclick="saveWallets()">→ Save Wallet Addresses</button>
-      <div id="walletMsg" class="msg"></div>
+      <!-- Pricing Settings -->
+      <div id="tab-pricing" class="card" style="display:none">
+        <h3 id="pricingHeading">Pricing Settings</h3>
+        <label>Plans Configuration (JSON)</label>
+        <textarea id="pricingJson" rows="7"></textarea>
+        <button class="btn" onclick="savePricing()">→ Save Pricing</button>
+        <div id="pricingMsg" class="msg"></div>
+      </div>
+
+      <!-- Pool Setup -->
+      <div id="tab-pool-setup" class="card" style="display:none">
+        <h3>Coin Staking — Pool Setup</h3>
+        <label>Coin</label>
+        <input id="poolCoin" value="USDT" />
+        <label>APY (%)</label>
+        <input id="poolApy" type="number" step="0.01" value="15" />
+        <label>Duration (Days)</label>
+        <input id="poolDays" type="number" value="30" />
+        <label>Minimum Amount</label>
+        <input id="poolMin" type="number" step="0.01" value="100" />
+        <button class="btn" onclick="createPool()">→ Create Pool</button>
+        <div id="poolMsg" class="msg"></div>
+        <h4 style="margin-top:18px">Active Pools</h4>
+        <div id="poolsList"></div>
+      </div>
+
+      <!-- Stakings -->
+      <div id="tab-stakings" class="card" style="display:none">
+        <h3>Active User Stakings</h3>
+        <div id="stakingsList"></div>
+      </div>
+
+      <!-- Platform Wallet Addresses -->
+      <div id="tab-wallets" class="card" style="display:none">
+        <h3>Platform Deposit Wallet Addresses</h3>
+        <label>Bitcoin (BTC) Address</label>
+        <input id="setBtc" />
+        <label>Ethereum (ETH) Address</label>
+        <input id="setEth" />
+        <label>USDT (TRC20) Address</label>
+        <input id="setUsdt" />
+        <button class="btn" onclick="saveWallets()">→ Save Wallet Addresses</button>
+        <div id="walletMsg" class="msg"></div>
+      </div>
     </div>
   </div>
 
   <script>
     let adminToken = localStorage.getItem('jmh_admin_token') || '';
-    let adminKeyVal = localStorage.getItem('jmh_admin_key') || '';
-    if (adminKeyVal) document.getElementById('adminKey').value = adminKeyVal;
-
     let state = { users: [], deposits: [], withdrawals: [], trades: [], pools: [], stakings: [], settings: {} };
     let userFilter = 'all';
     let depositFilter = 'coin';
@@ -426,13 +425,35 @@
     let activeUserId = null;
     let activeWithdrawalId = null;
 
+    function lockAdminUI() {
+      document.getElementById('adminWorkspace').style.display = 'none';
+      document.getElementById('menuBtn').style.display = 'none';
+      document.getElementById('topUsersBtn').style.display = 'none';
+      document.getElementById('drawer').style.display = 'none';
+      document.getElementById('drawer').classList.remove('open');
+      document.getElementById('tab-auth').style.display = 'block';
+    }
+
+    function unlockAdminUI() {
+      document.getElementById('tab-auth').style.display = 'none';
+      document.getElementById('adminWorkspace').style.display = 'block';
+      document.getElementById('menuBtn').style.display = 'inline-block';
+      document.getElementById('topUsersBtn').style.display = 'inline-flex';
+      document.getElementById('drawer').style.display = '';
+    }
+
     function toggleDrawer() {
+      if (!adminToken) return;
       document.getElementById('drawer').classList.toggle('open');
     }
 
     function openTab(tab, el) {
+      if (!adminToken) {
+        lockAdminUI();
+        return;
+      }
       document.getElementById('drawer').classList.remove('open');
-      ['auth', 'dashboard', 'users', 'deposits', 'withdrawals', 'pricing', 'pool-setup', 'stakings', 'wallets'].forEach(t => {
+      ['dashboard', 'users', 'deposits', 'withdrawals', 'pricing', 'pool-setup', 'stakings', 'wallets'].forEach(t => {
         const panel = document.getElementById('tab-' + t);
         if (panel) panel.style.display = 'none';
       });
@@ -469,14 +490,10 @@
     }
 
     function authHeaders() {
-      const k = document.getElementById('adminKey').value.trim();
-      const h = { 'Content-Type': 'application/json' };
-      if (k) {
-        localStorage.setItem('jmh_admin_key', k);
-        h['x-admin-key'] = k;
-      }
-      if (adminToken) h['Authorization'] = 'Bearer ' + adminToken;
-      return h;
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + adminToken
+      };
     }
 
     async function adminLogin() {
@@ -486,34 +503,33 @@
       try {
         const email = document.getElementById('adminEmail').value.trim();
         const password = document.getElementById('adminPass').value;
-        const admin_key = document.getElementById('adminKey').value.trim();
-        if (admin_key) {
-          adminKeyVal = admin_key;
-          localStorage.setItem('jmh_admin_key', admin_key);
-        }
         const r = await fetch('/api/admin/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, admin_key })
+          body: JSON.stringify({ email, password })
         });
         const d = await r.json();
-        if (r.ok && d.token) {
-          adminToken = d.token;
-          localStorage.setItem('jmh_admin_token', d.token);
+        if (!r.ok || !d.token) {
+          throw new Error(d.error || 'Invalid admin email or password');
         }
+        adminToken = d.token;
+        localStorage.setItem('jmh_admin_token', d.token);
         await loadOverview();
-        msg.textContent = 'Authenticated.';
+        unlockAdminUI();
         openTab('dashboard');
       } catch (e) {
-        msg.textContent = e.message || 'Unauthorized';
+        adminToken = '';
+        localStorage.removeItem('jmh_admin_token');
+        lockAdminUI();
+        msg.textContent = e.message || 'Invalid admin email or password';
         msg.className = 'msg err';
       }
     }
 
     function adminLogout() {
+      adminToken = '';
       localStorage.removeItem('jmh_admin_token');
-      localStorage.removeItem('jmh_admin_key');
-      location.reload();
+      lockAdminUI();
     }
 
     async function loadOverview() {
@@ -875,8 +891,18 @@
       if (r.ok) await loadOverview();
     }
 
-    if (adminToken || adminKeyVal) {
-      loadOverview().then(() => openTab('dashboard')).catch(() => openTab('auth'));
+    // Verify existing session token on page load; otherwise remain locked on login form
+    if (adminToken) {
+      loadOverview()
+        .then(() => {
+          unlockAdminUI();
+          openTab('dashboard');
+        })
+        .catch(() => {
+          adminLogout();
+        });
+    } else {
+      lockAdminUI();
     }
   </script>
 </body>

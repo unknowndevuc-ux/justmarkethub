@@ -107,7 +107,6 @@ async function initDB() {
 initDB();
 
 const JWT_SECRET = process.env.JWT_SECRET || 'justmarkethub_secret';
-const ADMIN_KEY = process.env.ADMIN_KEY || 'admin123';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'support@justmarkethub.com').trim().toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
@@ -152,16 +151,11 @@ function auth(req, res, next) {
 
 function adminAuth(req, res, next) {
   const authHeader = (req.headers.authorization || '').replace('Bearer ', '');
-  if (authHeader) {
-    try {
-      const decoded = jwt.verify(authHeader, JWT_SECRET);
-      if (decoded && decoded.role === 'admin') return next();
-    } catch {}
-  }
-  const providedKey = req.headers['x-admin-key'] || req.query.admin_key || req.body?.admin_key;
-  if (providedKey && String(providedKey).trim() === String(ADMIN_KEY).trim()) {
-    return next();
-  }
+  if (!authHeader) return res.status(401).json({ error: 'Admin login required' });
+  try {
+    const decoded = jwt.verify(authHeader, JWT_SECRET);
+    if (decoded && decoded.role === 'admin') return next();
+  } catch {}
   return res.status(403).json({ error: 'Unauthorized' });
 }
 
@@ -448,19 +442,18 @@ app.post('/api/stake', auth, async (req, res) => {
   }
 });
 
-// Admin Auth
+// Admin Email & Password Login Only (No Authenticator / Key)
 app.post('/api/admin/login', async (req, res) => {
   const email = (req.body.email || '').trim().toLowerCase();
-  const password = req.body.password || '';
-  const adminKey = req.body.admin_key || '';
-  if (
-    (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) ||
-    (adminKey && String(adminKey).trim() === String(ADMIN_KEY).trim())
-  ) {
-    const token = jwt.sign({ role: 'admin', email: email || ADMIN_EMAIL }, JWT_SECRET, { expiresIn: '24h' });
+  const password = String(req.body.password || '');
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Admin email and password are required' });
+  }
+  if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+    const token = jwt.sign({ role: 'admin', email }, JWT_SECRET, { expiresIn: '24h' });
     return res.json({ token, ok: true });
   }
-  return res.status(401).json({ error: 'Invalid admin credentials' });
+  return res.status(401).json({ error: 'Invalid admin email or password' });
 });
 
 app.get('/api/admin/overview', adminAuth, async (req, res) => {

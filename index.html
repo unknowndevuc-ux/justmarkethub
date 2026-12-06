@@ -3,247 +3,478 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Justmarkethub | Trading Platform</title>
+  <title>Justmarkethub | Global Multi-Asset Trading & Investment</title>
   <style>
     :root {
       --bg: #050a0f;
+      --bg-2: #07111a;
       --card: #0c151f;
+      --card-hover: #101c29;
       --input: #071019;
       --border: #192938;
       --cyan: #00b8f1;
+      --cyan-dark: #0092c2;
       --text: #eef4f8;
       --muted: #8fa3b5;
       --ok: #19c37d;
       --err: #ff4d67;
+      --warn: #f59e0b;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); }
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    a { color: var(--cyan); text-decoration: none; }
+
+    /* Top Header */
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 16px; background: #07111a; border-bottom: 1px solid var(--border);
-      position: sticky; top: 0; z-index: 10;
+      padding: 13px 18px; background: rgba(7, 17, 26, 0.96); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30;
     }
-    .nav-bar {
-      display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px;
-      background: #07111a; border-bottom: 1px solid var(--border);
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.3px; }
+    .brand-icon {
+      width: 28px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, #00b8f1, #0066ff);
+      display: inline-flex; align-items: center; justify-content: center; color: #03131b; font-weight: 900; font-size: 14px;
     }
-    .nav-pill {
-      white-space: nowrap; background: var(--input); color: var(--muted);
-      border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px;
-      cursor: pointer; font-size: 13px;
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--cyan); color: #03131b; font-weight: 700; border: none;
+      padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; transition: 0.15s;
     }
-    .nav-pill.active { background: var(--cyan); color: #03131b; font-weight: 700; border-color: var(--cyan); }
-    .wrap { max-width: 680px; margin: 0 auto; padding: 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+    .btn:hover { background: var(--cyan-dark); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { border-color: var(--cyan); color: var(--cyan); }
+    .btn-sm { padding: 7px 12px; font-size: 13px; }
+    .btn-ok { background: var(--ok); color: #031a10; }
+    .btn-err { background: var(--err); color: #fff; }
+
+    /* Landing Page (Previous Frontend Preserved) */
+    .hero {
+      padding: 46px 18px 34px; text-align: center;
+      background: radial-gradient(circle at top center, rgba(0,184,241,0.14), transparent 65%);
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-badge {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      background: rgba(0,184,241,0.12); border: 1px solid rgba(0,184,241,0.35);
+      color: var(--cyan); font-size: 12px; font-weight: 600; margin-bottom: 14px;
+    }
+    .hero h1 { font-size: clamp(26px, 5vw, 42px); margin: 0 auto 12px; max-width: 720px; line-height: 1.18; }
+    .hero p { color: var(--muted); max-width: 600px; margin: 0 auto 22px; font-size: 15px; }
+    .hero-cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+    .ticker-strip {
+      display: flex; gap: 16px; overflow-x: auto; padding: 10px 16px;
+      background: var(--bg-2); border-bottom: 1px solid var(--border); font-size: 13px;
+    }
+    .ticker-item { white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+    .up { color: var(--ok); }
+    .down { color: var(--err); }
+
+    .container { max-width: 980px; margin: 0 auto; padding: 20px 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    h2, h3, h4 { margin-top: 0; }
     label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 5px; }
     input, select {
       width: 100%; padding: 11px 12px; border-radius: 8px;
       border: 1px solid var(--border); background: var(--input); color: var(--text); font-size: 15px;
     }
-    .btn {
-      margin-top: 14px; background: var(--cyan); color: #03131b; font-weight: 700;
-      border: none; padding: 11px 18px; border-radius: 8px; cursor: pointer; font-size: 14px;
-    }
+    .muted { color: var(--muted); font-size: 13px; }
     .msg { margin-top: 10px; font-size: 13px; color: var(--ok); }
     .err { color: var(--err); }
-    .muted { color: var(--muted); font-size: 13px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .row { display: flex; justify-content: space-between; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; background: var(--input); }
+
+    /* Client Navigation Bar */
+    .client-nav {
+      display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px;
+      background: var(--bg-2); border-bottom: 1px solid var(--border);
+      position: sticky; top: 55px; z-index: 25;
+    }
+    .nav-pill {
+      white-space: nowrap; background: var(--input); color: var(--muted);
+      border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px;
+      cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .nav-pill.active { background: var(--cyan); color: #03131b; border-color: var(--cyan); }
+
+    .stat-box { background: var(--input); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .stat-box .val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; background: var(--input);
+    }
+    .chart-frame {
+      width: 100%; height: 280px; border: 1px solid var(--border); border-radius: 10px;
+      background: #071019; margin-bottom: 14px; overflow: hidden;
+    }
+    footer {
+      text-align: center; padding: 24px 16px; color: var(--muted); font-size: 13px;
+      border-top: 1px solid var(--border); margin-top: 28px;
+    }
   </style>
 </head>
 <body>
+  <!-- Top Bar -->
   <div class="topbar">
-    <strong>▲ Justmarkethub</strong>
-    <span id="userBadge" class="muted">Guest</span>
+    <div class="brand">
+      <span class="brand-icon">▲</span>
+      <span>Justmarkethub</span>
+    </div>
+    <div class="top-actions" id="guestActions">
+      <button class="btn btn-outline btn-sm" onclick="scrollToAuth('login')">Sign In</button>
+      <button class="btn btn-sm" onclick="scrollToAuth('register')">Get Started</button>
+    </div>
+    <div class="top-actions" id="userActions" style="display:none">
+      <span id="userBadge" class="muted"></span>
+      <button class="btn btn-outline btn-sm" onclick="logout()">Logout</button>
+    </div>
   </div>
 
-  <!-- Primary Client Navigation -->
-  <div class="nav-bar" id="clientNav" style="display:none">
+  <!-- Live Ticker Bar -->
+  <div class="ticker-strip">
+    <div class="ticker-item"><strong>BTC/USD</strong> <span>$96,420.50</span> <span class="up">+2.41%</span></div>
+    <div class="ticker-item"><strong>ETH/USD</strong> <span>$3,418.20</span> <span class="up">+1.85%</span></div>
+    <div class="ticker-item"><strong>EUR/USD</strong> <span>1.08420</span> <span class="down">-0.18%</span></div>
+    <div class="ticker-item"><strong>USD/JPY</strong> <span>151.685</span> <span class="up">+0.42%</span></div>
+    <div class="ticker-item"><strong>XAU/USD</strong> <span>$2,654.10</span> <span class="up">+0.94%</span></div>
+  </div>
+
+  <!-- Authenticated Client Navigation Bar -->
+  <div class="client-nav" id="clientNav" style="display:none">
     <button class="nav-pill active" data-view="trading" onclick="setView('trading')">Trading Arena</button>
     <button class="nav-pill" data-view="deposit" onclick="setView('deposit')">Deposit</button>
     <button class="nav-pill" data-view="withdraw" onclick="setView('withdraw')">Withdraw</button>
     <button class="nav-pill" data-view="verification" onclick="setView('verification')">Verification</button>
     <button class="nav-pill" data-view="details" onclick="setView('details')">User Details</button>
+    <button class="nav-pill" data-view="copy" onclick="setView('copy')">Copy Trading</button>
+    <button class="nav-pill" data-view="staking" onclick="setView('staking')">Coin Staking</button>
     <button class="nav-pill" id="navSignals" style="display:none" data-view="signals" onclick="setView('signals')">Signals</button>
     <button class="nav-pill" id="navUpgrade" style="display:none" data-view="upgrade" onclick="setView('upgrade')">Account Upgrade</button>
     <button class="nav-pill" id="navSub" style="display:none" data-view="subscription" onclick="setView('subscription')">Subscription</button>
   </div>
 
-  <div class="wrap">
-    <!-- Auth & Email One-Time PIN -->
-    <div id="authSection" class="card">
-      <h3>Sign In or Create Account</h3>
-      <label>Full Name (for registration)</label>
-      <input id="regName" placeholder="Full Name" />
-      <label>Phone Number</label>
-      <input id="regPhone" placeholder="+27..." />
-      <label>Country</label>
-      <input id="regCountry" value="South Africa" />
-      <label>Email Address</label>
-      <input id="authEmail" type="email" placeholder="you@example.com" />
-      <label>Password</label>
-      <input id="authPass" type="password" placeholder="Password" />
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn" onclick="registerUser()">Register & Send One-Time PIN</button>
-        <button class="btn" style="background:#192938;color:#fff" onclick="loginUser()">Login</button>
+  <!-- PUBLIC LANDING + AUTH SECTION (Visible when logged out) -->
+  <div id="publicLanding">
+    <section class="hero">
+      <div class="hero-badge">Multi-Asset Forex, Crypto & Copy Trading</div>
+      <h1>Trade Global Markets with Precision & AI-Assisted Execution</h1>
+      <p>Access real-time Forex pairs, Cryptocurrencies, Commodities, Copy Trading, and Staking Pools from a single unified portfolio.</p>
+      <div class="hero-cta">
+        <button class="btn" onclick="scrollToAuth('register')">Open Live / Demo Account</button>
+        <button class="btn btn-outline" onclick="scrollToAuth('login')">Client Login</button>
       </div>
+    </section>
 
-      <div id="otpBox" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-        <h4>Verify Your Email — Enter 6-Digit One-Time PIN</h4>
-        <input id="otpInput" maxlength="6" placeholder="123456" />
-        <button class="btn" onclick="verifyOtp()">Verify PIN & Enter Dashboard</button>
-        <button class="btn" style="background:#192938;color:#fff" onclick="resendOtp()">Resend PIN</button>
-      </div>
-      <div id="authStatus" class="msg"></div>
-    </div>
-
-    <!-- Client Sections -->
-    <div id="appSection" style="display:none">
-      <!-- 1. Trading Arena -->
-      <div id="view-trading" class="card">
-        <h3>Trading Arena</h3>
-        <div class="grid-2">
-          <div><span class="muted">Total Deposit</span><h3 id="balDep">0.00</h3></div>
-          <div><span class="muted">Current Profit</span><h3 id="balProf">0.00</h3></div>
-          <div><span class="muted">Withdrawable</span><h3 id="balWithdrawable">0.00</h3></div>
-          <div><span class="muted">Demo Balance</span><h3 id="balDemo">100000.00</h3></div>
+    <div class="container">
+      <div class="grid-3">
+        <div class="card">
+          <h4>Instant Demo & Live Accounts</h4>
+          <p class="muted">Start with $100,000 in virtual Demo funds or switch seamlessly to your funded Live portfolio.</p>
         </div>
-        <p class="muted">
-          Tier: <strong id="uTierBadge">Beginner</strong> •
-          Signal: <strong id="uSignalBadge">No Signal</strong> •
-          Trader: <strong id="uTraderBadge">None</strong>
-        </p>
-
-        <label>Trading Pair</label>
-        <input id="trSymbol" value="USD/JPY" />
-        <label>Order Side</label>
-        <select id="trSide"><option value="Buy">Buy</option><option value="Sell">Sell</option></select>
-        <label>Trade Amount</label>
-        <input id="trAmount" type="number" step="0.01" value="100" />
-        <label>Entry Price</label>
-        <input id="trPrice" type="number" step="0.00001" value="1.16852" />
-        <label>Account Mode</label>
-        <select id="trMode"><option value="demo">Demo</option><option value="live">Live</option></select>
-        <button class="btn" onclick="placeTrade()">→ Execute Trade</button>
-        <div id="tradeMsg" class="msg"></div>
-
-        <h4 style="margin-top:18px">Recent Trades</h4>
-        <div id="clientTradesList"></div>
-      </div>
-
-      <!-- 2. Deposit -->
-      <div id="view-deposit" class="card" style="display:none">
-        <h3>Deposit Funds</h3>
-        <p class="muted" id="walletAddressesDisplay"></p>
-        <label>Deposit Type</label>
-        <select id="depType" onchange="toggleGiftField()">
-          <option value="coin">Coin Deposit</option>
-          <option value="giftcard">Gift Card Deposit</option>
-        </select>
-        <label>Method</label>
-        <select id="depMethod">
-          <option>Bitcoin Deposit</option>
-          <option>Ethereum Deposit</option>
-          <option>USDT Deposit</option>
-          <option>Gift Card</option>
-        </select>
-        <label>Amount</label>
-        <input id="depAmount" type="number" step="0.01" placeholder="0.00" />
-        <div id="giftCodeBox" style="display:none">
-          <label>Gift Card Code</label>
-          <input id="depGiftCode" placeholder="Enter gift card code" />
+        <div class="card">
+          <h4>Copy Top Traders</h4>
+          <p class="muted">Mirror vetted portfolio managers automatically with transparent allocation controls.</p>
         </div>
-        <label>Transaction Hash / Payment Reference</label>
-        <input id="depRef" placeholder="Reference" />
-        <button class="btn" onclick="submitDeposit()">→ Submit Deposit</button>
-        <div id="depMsg" class="msg"></div>
+        <div class="card">
+          <h4>Fast Multi-Channel Payouts</h4>
+          <p class="muted">Deposit and withdraw via Bitcoin, Ethereum, USDT, PayPal, or local bank transfer.</p>
+        </div>
       </div>
 
-      <!-- 3. Withdraw -->
-      <div id="view-withdraw" class="card" style="display:none">
-        <h3>Withdraw Funds</h3>
-        <label>Withdrawal Method</label>
-        <select id="wdrMethod">
-          <option>Ethereum Withdrawal</option>
-          <option>Bitcoin Withdrawal</option>
-          <option>Bank Withdrawal</option>
-          <option>PayPal</option>
-        </select>
-        <label>Amount</label>
-        <input id="wdrAmount" type="number" step="0.01" placeholder="0.00" />
-        <label>Wallet Address</label>
-        <input id="wdrWallet" placeholder="Enter crypto wallet address" />
-        <label>PayPal Email (Optional)</label>
-        <input id="wdrPaypal" placeholder="Enter PayPal email" />
-        <label>Bank Name (Optional)</label>
-        <input id="wdrBank" placeholder="Bank name" />
-        <label>Account Name (Optional)</label>
-        <input id="wdrAccName" placeholder="Account holder name" />
-        <label>Account Number (Optional)</label>
-        <input id="wdrAccNum" placeholder="Account number" />
-        <label>Withdrawal PIN</label>
-        <input id="wdrPin" placeholder="Enter your Withdrawal PIN" />
-        <button class="btn" onclick="submitWithdrawal()">→ Request Withdrawal</button>
-        <div id="wdrMsg" class="msg"></div>
+      <!-- Sign In / Register + Email OTP Verification -->
+      <div id="authSection" class="card" style="max-width:520px;margin:18px auto">
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <button id="tabBtnLogin" class="btn btn-sm" onclick="switchAuthMode('login')">Sign In</button>
+          <button id="tabBtnReg" class="btn btn-outline btn-sm" onclick="switchAuthMode('register')">Create Account</button>
+        </div>
 
-        <h4 style="margin-top:18px">Your Withdrawals</h4>
-        <div id="clientWithdrawalsList"></div>
-      </div>
+        <div id="registerFields" style="display:none">
+          <label>Full Name</label>
+          <input id="regName" placeholder="Enter your full name" />
+          <label>Phone Number</label>
+          <input id="regPhone" placeholder="+27..." />
+          <label>Country</label>
+          <input id="regCountry" value="South Africa" />
+          <label>Currency</label>
+          <select id="regCurrency">
+            <option value="R ~ ZAR">R ~ ZAR (South African Rand)</option>
+            <option value="$ ~ USD">$ ~ USD (US Dollar)</option>
+            <option value="€ ~ EUR">€ ~ EUR (Euro)</option>
+            <option value="£ ~ GBP">£ ~ GBP (British Pound)</option>
+          </select>
+        </div>
 
-      <!-- 4. Verification -->
-      <div id="view-verification" class="card" style="display:none">
-        <h3>Account Verification (KYC)</h3>
-        <p class="muted">Verification Status: <strong id="kycState">Not Verified</strong></p>
-        <label>Upload ID / Passport / Driver's License</label>
-        <input id="kycFile" type="file" />
-        <button class="btn" onclick="submitKyc()">→ Upload Verification Document</button>
-        <div id="kycMsg" class="msg"></div>
-      </div>
+        <label>Email Address</label>
+        <input id="authEmail" type="email" placeholder="you@example.com" />
+        <label>Password</label>
+        <input id="authPass" type="password" placeholder="Enter your password" />
 
-      <!-- 5. User Details -->
-      <div id="view-details" class="card" style="display:none">
-        <h3>User Details</h3>
-        <label>Full Name</label>
-        <input id="pName" />
-        <label>Email</label>
-        <input id="pEmail" disabled />
-        <label>Phone Number</label>
-        <input id="pPhone" />
-        <label>Country</label>
-        <input id="pCountry" />
-        <label>Currency</label>
-        <input id="pCurrency" />
-        <label>Withdrawal PIN</label>
-        <input id="pPin" />
-        <button class="btn" onclick="saveProfile()">→ Save User Details</button>
-        <button class="btn" style="background:#192938;color:#fff" onclick="logout()">Logout</button>
-        <div id="profMsg" class="msg"></div>
-      </div>
+        <button id="btnLoginSubmit" class="btn" style="width:100%" onclick="loginUser()">→ Sign In to Account</button>
+        <button id="btnRegSubmit" class="btn" style="width:100%;display:none" onclick="registerUser()">→ Register & Send One-Time PIN</button>
 
-      <!-- Optional Admin-Toggled Pages -->
-      <div id="view-signals" class="card" style="display:none">
-        <h3>Trading Signals</h3>
-        <div id="signalsContent"></div>
-      </div>
+        <!-- 6-Digit Email OTP Verification Box -->
+        <div id="otpBox" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+          <h4>Verify Email — Enter 6-Digit One-Time PIN</h4>
+          <p class="muted">We sent a 6-digit verification PIN to your email address.</p>
+          <input id="otpInput" maxlength="6" placeholder="Enter 6-digit PIN" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" onclick="verifyOtp()">→ Verify PIN</button>
+            <button class="btn btn-outline" onclick="resendOtp()">Resend PIN</button>
+          </div>
+        </div>
 
-      <div id="view-upgrade" class="card" style="display:none">
-        <h3>Account Upgrade</h3>
-        <div id="upgradeContent"></div>
-      </div>
-
-      <div id="view-subscription" class="card" style="display:none">
-        <h3>Subscription Plans</h3>
-        <div id="subContent"></div>
+        <div id="authStatus" class="msg"></div>
       </div>
     </div>
   </div>
+
+  <!-- AUTHENTICATED CLIENT PORTAL -->
+  <div id="appSection" class="container" style="display:none">
+    <!-- Portfolio Summary Strip -->
+    <div class="grid-2" style="margin-bottom:14px">
+      <div class="stat-box"><span class="muted">Total Deposit</span><div class="val" id="balDep">0.00</div></div>
+      <div class="stat-box"><span class="muted">Current Profit</span><div class="val up" id="balProf">0.00</div></div>
+      <div class="stat-box"><span class="muted">Withdrawable</span><div class="val" id="balWithdrawable">0.00</div></div>
+      <div class="stat-box"><span class="muted">Demo Balance</span><div class="val" id="balDemo">100,000.00</div></div>
+    </div>
+
+    <!-- 1. Trading Arena -->
+    <div id="view-trading" class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h3 style="margin:0">Trading Arena</h3>
+        <span class="muted">
+          Tier: <strong id="uTierBadge">Beginner</strong> •
+          Signal: <strong id="uSignalBadge">No Signal</strong> •
+          Trader: <strong id="uTraderBadge">None</strong>
+        </span>
+      </div>
+
+      <div class="chart-frame">
+        <iframe
+          title="Live Market Chart"
+          src="https://s.tradingview.com/widgetembed/?frameElementId=tv_chart&symbol=FX%3AUSDJPY&interval=15&hidesidetoolbar=1&symboledit=1&saveimage=0&toolbarbg=071019&studies=%5B%5D&theme=dark&style=1&timezone=Etc%2FUTC"
+          style="width:100%;height:100%;border:0"
+        ></iframe>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Trading Pair</label>
+          <select id="trSymbol">
+            <option value="USD/JPY">USD/JPY</option>
+            <option value="EUR/USD">EUR/USD</option>
+            <option value="GBP/USD">GBP/USD</option>
+            <option value="BTC/USD">BTC/USD</option>
+            <option value="ETH/USD">ETH/USD</option>
+            <option value="XAU/USD">XAU/USD (Gold)</option>
+          </select>
+        </div>
+        <div>
+          <label>Entry Price</label>
+          <input id="trPrice" type="number" step="0.00001" value="151.685" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Order Type</label>
+          <select id="trOrderType">
+            <option value="Market Order">Market Order</option>
+            <option value="Limit Order">Limit Order</option>
+          </select>
+        </div>
+        <div>
+          <label>Account Mode</label>
+          <select id="trMode">
+            <option value="demo">Demo Account</option>
+            <option value="live">Live Account</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Trade Amount</label>
+      <input id="trAmount" type="number" step="0.01" value="100" />
+
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn btn-ok" style="flex:1" onclick="placeTrade('Buy')">▲ Buy / Long</button>
+        <button class="btn btn-err" style="flex:1" onclick="placeTrade('Sell')">▼ Sell / Short</button>
+      </div>
+      <div id="tradeMsg" class="msg"></div>
+
+      <h4 style="margin-top:20px">Trade History</h4>
+      <div id="clientTradesList"></div>
+    </div>
+
+    <!-- 2. Deposit -->
+    <div id="view-deposit" class="card" style="display:none">
+      <h3>Deposit Funds</h3>
+      <div class="stat-box" style="margin-bottom:12px">
+        <div class="muted" style="margin-bottom:6px">Official Deposit Wallet Addresses:</div>
+        <div id="walletAddressesDisplay" class="muted"></div>
+      </div>
+
+      <label>Deposit Type</label>
+      <select id="depType" onchange="toggleGiftField()">
+        <option value="coin">Coin Deposit</option>
+        <option value="giftcard">Gift Card Deposit</option>
+      </select>
+      <label>Payment Method</label>
+      <select id="depMethod">
+        <option>Bitcoin Deposit</option>
+        <option>Ethereum Deposit</option>
+        <option>USDT Deposit</option>
+        <option>Gift Card</option>
+      </select>
+      <label>Deposit Amount</label>
+      <input id="depAmount" type="number" step="0.01" placeholder="0.00" />
+      <div id="giftCodeBox" style="display:none">
+        <label>Gift Card Code</label>
+        <input id="depGiftCode" placeholder="Enter gift card redemption code" />
+      </div>
+      <label>Transaction Hash / Payment Reference</label>
+      <input id="depRef" placeholder="Enter transaction hash or reference" />
+      <button class="btn" onclick="submitDeposit()">→ Submit Deposit</button>
+      <div id="depMsg" class="msg"></div>
+
+      <h4 style="margin-top:20px">Deposit History</h4>
+      <div id="clientDepositsList"></div>
+    </div>
+
+    <!-- 3. Withdraw -->
+    <div id="view-withdraw" class="card" style="display:none">
+      <h3>Withdraw Funds</h3>
+      <label>Withdrawal Method</label>
+      <select id="wdrMethod">
+        <option>Ethereum Withdrawal</option>
+        <option>Bitcoin Withdrawal</option>
+        <option>USDT Withdrawal</option>
+        <option>Bank Withdrawal</option>
+        <option>PayPal</option>
+      </select>
+      <label>Amount</label>
+      <input id="wdrAmount" type="number" step="0.01" placeholder="0.00" />
+      <label>Wallet Address</label>
+      <input id="wdrWallet" placeholder="Enter destination wallet address" />
+      <label>PayPal Email (Optional)</label>
+      <input id="wdrPaypal" placeholder="Enter PayPal email" />
+      <label>Bank Name (Optional)</label>
+      <input id="wdrBank" placeholder="Enter bank name" />
+      <label>Account Name (Optional)</label>
+      <input id="wdrAccName" placeholder="Enter account holder name" />
+      <label>Account Number (Optional)</label>
+      <input id="wdrAccNum" placeholder="Enter bank account number" />
+      <label>Withdrawal PIN</label>
+      <input id="wdrPin" placeholder="Enter your Withdrawal PIN" />
+      <button class="btn" onclick="submitWithdrawal()">→ Request Withdrawal</button>
+      <div id="wdrMsg" class="msg"></div>
+
+      <h4 style="margin-top:20px">Withdrawal History</h4>
+      <div id="clientWithdrawalsList"></div>
+    </div>
+
+    <!-- 4. Verification -->
+    <div id="view-verification" class="card" style="display:none">
+      <h3>Account Verification (KYC)</h3>
+      <p class="muted">Verification Status: <strong id="kycState">Not Verified</strong></p>
+      <label>Upload Government ID / Passport / Driver's License</label>
+      <input id="kycFile" type="file" />
+      <button class="btn" onclick="submitKyc()">→ Submit Verification Document</button>
+      <div id="kycMsg" class="msg"></div>
+    </div>
+
+    <!-- 5. User Details -->
+    <div id="view-details" class="card" style="display:none">
+      <h3>User Details</h3>
+      <label>Full Name</label>
+      <input id="pName" />
+      <label>Email Address</label>
+      <input id="pEmail" disabled />
+      <label>Phone Number</label>
+      <input id="pPhone" />
+      <label>Country</label>
+      <input id="pCountry" />
+      <label>Currency</label>
+      <input id="pCurrency" />
+      <label>Withdrawal PIN</label>
+      <input id="pPin" />
+      <button class="btn" onclick="saveProfile()">→ Save User Details</button>
+      <div id="profMsg" class="msg"></div>
+    </div>
+
+    <!-- 6. Copy Trading -->
+    <div id="view-copy" class="card" style="display:none">
+      <h3>Copy Trading</h3>
+      <p class="muted">Select a pro trader and allocate funds to mirror their trades automatically.</p>
+      <label>Select Pro Trader</label>
+      <select id="copyTrader">
+        <option value="Alex Mercer">Alex Mercer (+42.8% Monthly)</option>
+        <option value="Elena Vance">Elena Vance (+36.4% Monthly)</option>
+        <option value="Marcus Sterling">Marcus Sterling (+51.2% Monthly)</option>
+      </select>
+      <label>Allocation Amount</label>
+      <input id="copyAmount" type="number" step="0.01" value="500" />
+      <button class="btn" onclick="startCopy()">→ Start Copy Trading</button>
+      <div id="copyMsg" class="msg"></div>
+    </div>
+
+    <!-- 7. Coin Staking -->
+    <div id="view-staking" class="card" style="display:none">
+      <h3>Coin Staking Pools</h3>
+      <div id="clientPoolsList"></div>
+      <div id="stakeMsg" class="msg"></div>
+      <h4 style="margin-top:18px">Your Stakings</h4>
+      <div id="clientStakingsList"></div>
+    </div>
+
+    <!-- Admin-Toggled Pages -->
+    <div id="view-signals" class="card" style="display:none">
+      <h3>Trading Signals</h3>
+      <div id="signalsContent"></div>
+    </div>
+
+    <div id="view-upgrade" class="card" style="display:none">
+      <h3>Account Upgrade</h3>
+      <div id="upgradeContent"></div>
+    </div>
+
+    <div id="view-subscription" class="card" style="display:none">
+      <h3>Subscription Plans</h3>
+      <div id="subContent"></div>
+    </div>
+  </div>
+
+  <footer>
+    Copyright © Justmarkethub. All rights reserved.
+  </footer>
 
   <script>
     let token = localStorage.getItem('jmh_token') || '';
     let pendingEmail = '';
 
+    function switchAuthMode(mode) {
+      const isReg = mode === 'register';
+      document.getElementById('registerFields').style.display = isReg ? 'block' : 'none';
+      document.getElementById('btnRegSubmit').style.display = isReg ? 'block' : 'none';
+      document.getElementById('btnLoginSubmit').style.display = isReg ? 'none' : 'block';
+      document.getElementById('tabBtnReg').className = isReg ? 'btn btn-sm' : 'btn btn-outline btn-sm';
+      document.getElementById('tabBtnLogin').className = !isReg ? 'btn btn-sm' : 'btn btn-outline btn-sm';
+    }
+
+    function scrollToAuth(mode) {
+      switchAuthMode(mode);
+      document.getElementById('authSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
     function setView(name) {
-      ['trading', 'deposit', 'withdraw', 'verification', 'details', 'signals', 'upgrade', 'subscription'].forEach(v => {
+      ['trading', 'deposit', 'withdraw', 'verification', 'details', 'copy', 'staking', 'signals', 'upgrade', 'subscription'].forEach(v => {
         const el = document.getElementById('view-' + v);
         if (el) el.style.display = v === name ? 'block' : 'none';
       });
@@ -257,7 +488,7 @@
 
     async function registerUser() {
       const st = document.getElementById('authStatus');
-      st.textContent = 'Sending One-Time PIN to your email...';
+      st.textContent = 'Sending 6-digit One-Time PIN to your email...';
       st.className = 'msg';
       pendingEmail = document.getElementById('authEmail').value.trim();
       const r = await fetch('/api/register', {
@@ -267,6 +498,7 @@
           full_name: document.getElementById('regName').value,
           phone: document.getElementById('regPhone').value,
           country: document.getElementById('regCountry').value,
+          currency: document.getElementById('regCurrency').value,
           email: pendingEmail,
           password: document.getElementById('authPass').value
         })
@@ -293,7 +525,7 @@
       });
       const d = await r.json();
       if (!r.ok) {
-        st.textContent = d.error || 'Invalid OTP';
+        st.textContent = d.error || 'Invalid One-Time PIN';
         st.className = 'msg err';
         return;
       }
@@ -310,11 +542,13 @@
         body: JSON.stringify({ email })
       });
       const d = await r.json();
-      document.getElementById('authStatus').textContent = d.message || 'OTP resent';
+      document.getElementById('authStatus').textContent = d.message || 'One-Time PIN resent';
     }
 
     async function loginUser() {
       const st = document.getElementById('authStatus');
+      st.textContent = 'Signing in...';
+      st.className = 'msg';
       const r = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -340,7 +574,9 @@
       const d = await r.json();
       const u = d.user;
 
-      document.getElementById('authSection').style.display = 'none';
+      document.getElementById('publicLanding').style.display = 'none';
+      document.getElementById('guestActions').style.display = 'none';
+      document.getElementById('userActions').style.display = 'flex';
       document.getElementById('appSection').style.display = 'block';
       document.getElementById('clientNav').style.display = 'flex';
       document.getElementById('userBadge').textContent = `${u.full_name} (${u.currency || 'R ~ ZAR'})`;
@@ -374,28 +610,46 @@
       }
 
       document.getElementById('clientTradesList').innerHTML = (d.trades || []).map(t => `
-        <div class="row"><span>${t.symbol} (${t.side})</span><span>${t.amount} • ${t.result || t.status}</span></div>
+        <div class="row"><span><strong>${t.symbol}</strong> (${t.side})</span><span>${t.amount} • ${t.result || t.status}</span></div>
       `).join('') || '<p class="muted">No trades yet.</p>';
 
+      document.getElementById('clientDepositsList').innerHTML = (d.deposits || []).map(dep => `
+        <div class="row"><span>${dep.method}</span><span>${dep.amount} • ${dep.status}</span></div>
+      `).join('') || '<p class="muted">No deposits yet.</p>';
+
       document.getElementById('clientWithdrawalsList').innerHTML = (d.withdrawals || []).map(w => `
-        <div class="row"><span>${w.method} (${w.wallet_address || w.bank_name || w.paypal_email || ''})</span><span>${w.amount} • ${w.status}</span></div>
+        <div class="row"><span>${w.method} (${w.wallet_address || w.bank_name || w.paypal_email || '—'})</span><span>${w.amount} • ${w.status}</span></div>
       `).join('') || '<p class="muted">No withdrawals yet.</p>';
+
+      document.getElementById('clientPoolsList').innerHTML = (d.pools || []).map(p => `
+        <div class="row">
+          <div><strong>${p.coin}</strong> • APY: ${p.apy}% • ${p.duration_days} Days (Min: ${p.min_amount})</div>
+          <button class="btn btn-sm" onclick="stakeNow(${p.id}, '${p.coin}', ${p.min_amount}, ${p.apy})">Stake Min</button>
+        </div>
+      `).join('') || '<p class="muted">No staking pools available yet.</p>';
+
+      document.getElementById('clientStakingsList').innerHTML = (d.stakings || []).map(s => `
+        <div class="row"><span>${s.coin} (${s.apy}% APY)</span><span>${s.amount} • ${s.status}</span></div>
+      `).join('') || '<p class="muted">No active stakings.</p>';
     }
 
-    async function placeTrade() {
+    async function placeTrade(side) {
       const r = await fetch('/api/trades', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({
           symbol: document.getElementById('trSymbol').value,
-          side: document.getElementById('trSide').value,
+          side,
+          order_type: document.getElementById('trOrderType').value,
           amount: document.getElementById('trAmount').value,
           entry_price: document.getElementById('trPrice').value,
           mode: document.getElementById('trMode').value
         })
       });
       const d = await r.json();
-      document.getElementById('tradeMsg').textContent = r.ok ? `Executed ${d.symbol}` : (d.error || 'Failed');
+      const msg = document.getElementById('tradeMsg');
+      msg.textContent = r.ok ? `Executed ${side} on ${d.symbol}` : (d.error || 'Failed');
+      msg.className = r.ok ? 'msg' : 'msg err';
       if (r.ok) await loadMe();
     }
 
@@ -432,8 +686,9 @@
         })
       });
       const d = await r.json();
-      document.getElementById('wdrMsg').textContent = r.ok ? 'Withdrawal submitted.' : (d.error || 'Failed');
-      document.getElementById('wdrMsg').className = r.ok ? 'msg' : 'msg err';
+      const msg = document.getElementById('wdrMsg');
+      msg.textContent = r.ok ? 'Withdrawal request submitted.' : (d.error || 'Failed');
+      msg.className = r.ok ? 'msg' : 'msg err';
       if (r.ok) await loadMe();
     }
 
@@ -461,6 +716,28 @@
       });
       const d = await r.json();
       document.getElementById('profMsg').textContent = r.ok ? 'User details saved.' : (d.error || 'Failed');
+      if (r.ok) await loadMe();
+    }
+
+    async function startCopy() {
+      const r = await fetch('/api/copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({
+          trader_name: document.getElementById('copyTrader').value,
+          allocated_amount: document.getElementById('copyAmount').value
+        })
+      });
+      document.getElementById('copyMsg').textContent = r.ok ? 'Copy trading subscription active.' : 'Error';
+    }
+
+    async function stakeNow(poolId, coin, amount, apy) {
+      const r = await fetch('/api/stake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ pool_id: poolId, coin, amount, apy })
+      });
+      document.getElementById('stakeMsg').textContent = r.ok ? `Staked ${amount} ${coin}` : 'Error';
       if (r.ok) await loadMe();
     }
 
