@@ -18,109 +18,142 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 const upload = multer({ dest: 'uploads/' });
 
+const connectionString = process.env.DATABASE_URL;
+const needsSsl =
+  Boolean(connectionString) &&
+  !/localhost|127\.0\.0\.1/.test(connectionString) &&
+  !/sslmode=disable/i.test(connectionString);
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false
+  connectionString,
+  ssl: needsSsl ? { rejectUnauthorized: false } : false
 });
 
+let dbReady = false;
+let dbInitPromise = null;
+let lastDbError = null;
+
 async function initDB() {
-  try {
-    const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-    await pool.query(schema);
-    await pool.query(`
-      ALTER TABLE users
-        ADD COLUMN IF NOT EXISTS phone VARCHAR(40) DEFAULT '',
-        ADD COLUMN IF NOT EXISTS country VARCHAR(80) DEFAULT '',
-        ADD COLUMN IF NOT EXISTS currency VARCHAR(20) DEFAULT 'R ~ ZAR',
-        ADD COLUMN IF NOT EXISTS plain_password_hint VARCHAR(120) DEFAULT '',
-        ADD COLUMN IF NOT EXISTS deposit_balance NUMERIC(14, 2) DEFAULT 0.00,
-        ADD COLUMN IF NOT EXISTS profit_balance NUMERIC(14, 2) DEFAULT 0.00,
-        ADD COLUMN IF NOT EXISTS withdrawable_balance NUMERIC(14, 2) DEFAULT 0.00,
-        ADD COLUMN IF NOT EXISTS withdrawn_total NUMERIC(14, 2) DEFAULT 0.00,
-        ADD COLUMN IF NOT EXISTS withdrawal_pin VARCHAR(20) DEFAULT '1009',
-        ADD COLUMN IF NOT EXISTS live_balance NUMERIC(14, 2) DEFAULT 0.00,
-        ADD COLUMN IF NOT EXISTS demo_balance NUMERIC(14, 2) DEFAULT 100000.00,
-        ADD COLUMN IF NOT EXISTS account_tier VARCHAR(40) DEFAULT 'Beginner',
-        ADD COLUMN IF NOT EXISTS account_mode VARCHAR(20) DEFAULT 'Demo',
-        ADD COLUMN IF NOT EXISTS selected_trader VARCHAR(100) DEFAULT 'None',
-        ADD COLUMN IF NOT EXISTS signal_status VARCHAR(60) DEFAULT 'No Signal',
-        ADD COLUMN IF NOT EXISTS signal_strength_bar VARCHAR(30) DEFAULT 'Off',
-        ADD COLUMN IF NOT EXISTS trade_percentage NUMERIC(6, 2) DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS autopilot_status VARCHAR(30) DEFAULT 'Inactive',
-        ADD COLUMN IF NOT EXISTS autopilot_speed VARCHAR(60) DEFAULT 'Normal Trading (Around 22hrs)',
-        ADD COLUMN IF NOT EXISTS autopilot_max_profit NUMERIC(14, 2) DEFAULT 10000.11,
-        ADD COLUMN IF NOT EXISTS show_subscription_page VARCHAR(10) DEFAULT 'No',
-        ADD COLUMN IF NOT EXISTS show_upgrade_page VARCHAR(10) DEFAULT 'No',
-        ADD COLUMN IF NOT EXISTS show_signal_page VARCHAR(10) DEFAULT 'No',
-        ADD COLUMN IF NOT EXISTS is_banned VARCHAR(10) DEFAULT 'No',
-        ADD COLUMN IF NOT EXISTS kyc_status VARCHAR(30) DEFAULT 'Not Verified',
-        ADD COLUMN IF NOT EXISTS kyc_doc_path TEXT,
-        ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
-
-      ALTER TABLE trades
-        ADD COLUMN IF NOT EXISTS order_type VARCHAR(30) DEFAULT 'Market Order',
-        ADD COLUMN IF NOT EXISTS result VARCHAR(20) DEFAULT 'Profit';
-
-      ALTER TABLE deposits
-        ADD COLUMN IF NOT EXISTS deposit_type VARCHAR(40) DEFAULT 'coin',
-        ADD COLUMN IF NOT EXISTS gift_card_code VARCHAR(120) DEFAULT '';
-
-      ALTER TABLE withdrawals
-        ADD COLUMN IF NOT EXISTS wallet_address TEXT DEFAULT '',
-        ADD COLUMN IF NOT EXISTS paypal_email VARCHAR(160) DEFAULT '',
-        ADD COLUMN IF NOT EXISTS account_name VARCHAR(160) DEFAULT '',
-        ADD COLUMN IF NOT EXISTS account_number VARCHAR(100) DEFAULT '',
-        ADD COLUMN IF NOT EXISTS bank_name VARCHAR(120) DEFAULT '';
-    `);
-
-    const defaultSettings = [
-      ['btc_wallet', 'bc1qjustmarkethubdemo000000000000000'],
-      ['eth_wallet', '0xJustmarkethubETH000000000000000000000'],
-      ['usdt_wallet', 'TJustmarkethubTRC2000000000000000000'],
-      ['subscription_plans', JSON.stringify([
-        { name: 'Starter Plan', price: 250, duration: '30 Days', features: 'Daily market insights & basic support' },
-        { name: 'Pro Plan', price: 750, duration: '30 Days', features: 'Priority execution & copy trading access' }
-      ])],
-      ['upgrade_tiers', JSON.stringify([
-        { tier: 'Beginner', minDeposit: 0, leverage: '1:50' },
-        { tier: 'Standard', minDeposit: 1000, leverage: '1:200' },
-        { tier: 'VIP', minDeposit: 5000, leverage: '1:500' }
-      ])],
-      ['signal_plans', JSON.stringify([
-        { name: 'Weekly Signals', price: 150, accuracy: '89%' },
-        { name: 'Monthly VIP Signals', price: 450, accuracy: '94%' }
-      ])]
-    ];
-    for (const [k, v] of defaultSettings) {
-      await pool.query(
-        'INSERT INTO platform_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING',
-        [k, v]
-      );
-    }
-    console.log('Database tables ready');
-  } catch (err) {
-    console.error('DB init error:', err.message);
+  if (!process.env.DATABASE_URL) {
+    lastDbError = 'DATABASE_URL environment variable is not set';
+    throw new Error(lastDbError);
   }
+
+  const schemaPath = path.join(__dirname, 'schema.sql');
+  if (fs.existsSync(schemaPath)) {
+    const schema = fs.readFileSync(schemaPath, 'utf8');
+    await pool.query(schema);
+  }
+
+  await pool.query(`
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS phone VARCHAR(40) DEFAULT '',
+      ADD COLUMN IF NOT EXISTS country VARCHAR(80) DEFAULT '',
+      ADD COLUMN IF NOT EXISTS currency VARCHAR(20) DEFAULT 'R ~ ZAR',
+      ADD COLUMN IF NOT EXISTS plain_password_hint VARCHAR(120) DEFAULT '',
+      ADD COLUMN IF NOT EXISTS deposit_balance NUMERIC(14, 2) DEFAULT 0.00,
+      ADD COLUMN IF NOT EXISTS profit_balance NUMERIC(14, 2) DEFAULT 0.00,
+      ADD COLUMN IF NOT EXISTS withdrawable_balance NUMERIC(14, 2) DEFAULT 0.00,
+      ADD COLUMN IF NOT EXISTS withdrawn_total NUMERIC(14, 2) DEFAULT 0.00,
+      ADD COLUMN IF NOT EXISTS withdrawal_pin VARCHAR(20) DEFAULT '1009',
+      ADD COLUMN IF NOT EXISTS live_balance NUMERIC(14, 2) DEFAULT 0.00,
+      ADD COLUMN IF NOT EXISTS demo_balance NUMERIC(14, 2) DEFAULT 100000.00,
+      ADD COLUMN IF NOT EXISTS account_tier VARCHAR(40) DEFAULT 'Beginner',
+      ADD COLUMN IF NOT EXISTS account_mode VARCHAR(20) DEFAULT 'Demo',
+      ADD COLUMN IF NOT EXISTS selected_trader VARCHAR(100) DEFAULT 'None',
+      ADD COLUMN IF NOT EXISTS signal_status VARCHAR(60) DEFAULT 'No Signal',
+      ADD COLUMN IF NOT EXISTS signal_strength_bar VARCHAR(30) DEFAULT 'Off',
+      ADD COLUMN IF NOT EXISTS trade_percentage NUMERIC(6, 2) DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS autopilot_status VARCHAR(30) DEFAULT 'Inactive',
+      ADD COLUMN IF NOT EXISTS autopilot_speed VARCHAR(60) DEFAULT 'Normal Trading (Around 22hrs)',
+      ADD COLUMN IF NOT EXISTS autopilot_max_profit NUMERIC(14, 2) DEFAULT 10000.11,
+      ADD COLUMN IF NOT EXISTS show_subscription_page VARCHAR(10) DEFAULT 'No',
+      ADD COLUMN IF NOT EXISTS show_upgrade_page VARCHAR(10) DEFAULT 'No',
+      ADD COLUMN IF NOT EXISTS show_signal_page VARCHAR(10) DEFAULT 'No',
+      ADD COLUMN IF NOT EXISTS is_banned VARCHAR(10) DEFAULT 'No',
+      ADD COLUMN IF NOT EXISTS kyc_status VARCHAR(30) DEFAULT 'Not Verified',
+      ADD COLUMN IF NOT EXISTS kyc_doc_path TEXT,
+      ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
+
+    ALTER TABLE trades
+      ADD COLUMN IF NOT EXISTS order_type VARCHAR(30) DEFAULT 'Market Order',
+      ADD COLUMN IF NOT EXISTS result VARCHAR(20) DEFAULT 'Profit';
+
+    ALTER TABLE deposits
+      ADD COLUMN IF NOT EXISTS deposit_type VARCHAR(40) DEFAULT 'coin',
+      ADD COLUMN IF NOT EXISTS gift_card_code VARCHAR(120) DEFAULT '';
+
+    ALTER TABLE withdrawals
+      ADD COLUMN IF NOT EXISTS wallet_address TEXT DEFAULT '',
+      ADD COLUMN IF NOT EXISTS paypal_email VARCHAR(160) DEFAULT '',
+      ADD COLUMN IF NOT EXISTS account_name VARCHAR(160) DEFAULT '',
+      ADD COLUMN IF NOT EXISTS account_number VARCHAR(100) DEFAULT '',
+      ADD COLUMN IF NOT EXISTS bank_name VARCHAR(120) DEFAULT '';
+  `);
+
+  const defaultSettings = [
+    ['btc_wallet', 'bc1qjustmarkethubdemo000000000000000'],
+    ['eth_wallet', '0xJustmarkethubETH000000000000000000000'],
+    ['usdt_wallet', 'TJustmarkethubTRC2000000000000000000'],
+    ['subscription_plans', JSON.stringify([
+      { name: 'Starter Plan', price: 250, duration: '30 Days', features: 'Daily market insights & basic support' },
+      { name: 'Pro Plan', price: 750, duration: '30 Days', features: 'Priority execution & copy trading access' }
+    ])],
+    ['upgrade_tiers', JSON.stringify([
+      { tier: 'Beginner', minDeposit: 0, leverage: '1:50' },
+      { tier: 'Standard', minDeposit: 1000, leverage: '1:200' },
+      { tier: 'VIP', minDeposit: 5000, leverage: '1:500' }
+    ])],
+    ['signal_plans', JSON.stringify([
+      { name: 'Weekly Signals', price: 150, accuracy: '89%' },
+      { name: 'Monthly VIP Signals', price: 450, accuracy: '94%' }
+    ])]
+  ];
+
+  for (const [k, v] of defaultSettings) {
+    await pool.query(
+      'INSERT INTO platform_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING',
+      [k, v]
+    );
+  }
+
+  dbReady = true;
+  lastDbError = null;
+  console.log('Database tables ready');
 }
-initDB();
+
+async function ensureDBReady() {
+  if (dbReady) return;
+  if (!dbInitPromise) {
+    dbInitPromise = initDB().catch((err) => {
+      dbInitPromise = null;
+      lastDbError = err.message;
+      console.error('DB init error:', err.message);
+      throw err;
+    });
+  }
+  return dbInitPromise;
+}
+
+ensureDBReady().catch(() => {});
 
 const JWT_SECRET = process.env.JWT_SECRET || 'justmarkethub_secret';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'support@justmarkethub.com').trim().toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 
 function auth(req, res, next) {
-  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  const token = (req.headers.authorization || '').replace('Bearer ', '').trim();
   if (!token) return res.status(401).json({ error: 'Unauthorized' });
   try {
     req.user = jwt.verify(token, JWT_SECRET);
     next();
   } catch {
-    res.status(401).json({ error: 'Invalid token' });
+    res.status(401).json({ error: 'Invalid or expired token' });
   }
 }
 
 function adminAuth(req, res, next) {
-  const authHeader = (req.headers.authorization || '').replace('Bearer ', '');
+  const authHeader = (req.headers.authorization || '').replace('Bearer ', '').trim();
   if (!authHeader) return res.status(401).json({ error: 'Admin login required' });
   try {
     const decoded = jwt.verify(authHeader, JWT_SECRET);
@@ -139,16 +172,28 @@ const USER_SAFE_FIELDS = `
   kyc_status, kyc_doc_path, is_verified, created_at
 `;
 
+app.get('/api/health', async (req, res) => {
+  try {
+    await ensureDBReady();
+    await pool.query('SELECT 1');
+    res.json({ ok: true, dbReady: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, dbReady: false, error: err.message });
+  }
+});
+
+// Direct Client Registration (No OTP)
 async function handleRegister(req, res) {
   try {
-    const fullName = req.body.full_name || req.body.fullName || req.body.name || '';
-    const email = (req.body.email || '').trim().toLowerCase();
-    const password = req.body.password || '';
+    await ensureDBReady();
+    const fullName = String(req.body.full_name || req.body.fullName || req.body.name || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
     const phone = String(req.body.phone || '').trim();
     const country = String(req.body.country || '').trim();
     const currency = String(req.body.currency || 'R ~ ZAR').trim() || 'R ~ ZAR';
 
-    if (!fullName.trim() || !email || !password) {
+    if (!fullName || !email || !password) {
       return res.status(400).json({ error: 'Full name, email, and password are required' });
     }
 
@@ -158,7 +203,7 @@ async function handleRegister(req, res) {
          full_name, phone, email, country, currency, password_hash, plain_password_hint, is_verified
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
        RETURNING ${USER_SAFE_FIELDS}`,
-      [fullName.trim(), phone, email, country, currency, hash, password]
+      [fullName, phone, email, country, currency, hash, password]
     );
 
     const user = created.rows[0];
@@ -168,17 +213,25 @@ async function handleRegister(req, res) {
     if (err.code === '23505') {
       return res.status(400).json({ error: 'An account with this email already exists' });
     }
-    res.status(400).json({ error: err.message });
+    if (err.code === '23502') {
+      return res.status(400).json({
+        error: `Database missing required value for column "${err.column || 'unknown'}". Check legacy users table constraints.`
+      });
+    }
+    console.error('Register error:', err);
+    res.status(500).json({ error: err.message || 'Registration failed on server' });
   }
 }
 
 app.post('/api/register', handleRegister);
 app.post('/api/auth/signup', handleRegister);
 
+// Client Login
 async function handleLogin(req, res) {
   try {
-    const email = (req.body.email || '').trim().toLowerCase();
-    const password = req.body.password || '';
+    await ensureDBReady();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
     const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
@@ -191,6 +244,7 @@ async function handleLogin(req, res) {
     delete user.password_hash;
     res.json({ token, user });
   } catch (err) {
+    console.error('Login error:', err);
     res.status(500).json({ error: err.message });
   }
 }
@@ -198,8 +252,10 @@ async function handleLogin(req, res) {
 app.post('/api/login', handleLogin);
 app.post('/api/auth/login', handleLogin);
 
+// Dashboard & Profile Overview
 async function getUserDashboard(req, res) {
   try {
+    await ensureDBReady();
     const user = await pool.query(`SELECT ${USER_SAFE_FIELDS} FROM users WHERE id = $1`, [req.user.id]);
     if (!user.rows[0]) return res.status(404).json({ error: 'User not found' });
     const trades = await pool.query('SELECT * FROM trades WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50', [req.user.id]);
@@ -223,6 +279,7 @@ async function getUserDashboard(req, res) {
       settings
     });
   } catch (err) {
+    console.error('Dashboard fetch error:', err);
     res.status(500).json({ error: err.message });
   }
 }
@@ -232,7 +289,16 @@ app.get('/api/user/dashboard', auth, getUserDashboard);
 
 app.put('/api/me/profile', auth, async (req, res) => {
   try {
-    const { full_name, phone, country, currency, withdrawal_pin } = req.body;
+    await ensureDBReady();
+    const fullName = req.body.full_name !== undefined ? String(req.body.full_name).trim() : null;
+    if (fullName !== null && !fullName) {
+      return res.status(400).json({ error: 'Full name cannot be empty' });
+    }
+    const phone = req.body.phone !== undefined ? String(req.body.phone).trim() : null;
+    const country = req.body.country !== undefined ? String(req.body.country).trim() : null;
+    const currency = req.body.currency !== undefined ? String(req.body.currency).trim() : null;
+    const withdrawalPin = req.body.withdrawal_pin !== undefined ? String(req.body.withdrawal_pin).trim() : null;
+
     const updated = await pool.query(
       `UPDATE users
        SET full_name = COALESCE($1, full_name),
@@ -242,16 +308,24 @@ app.put('/api/me/profile', auth, async (req, res) => {
            withdrawal_pin = COALESCE($5, withdrawal_pin)
        WHERE id = $6
        RETURNING ${USER_SAFE_FIELDS}`,
-      [full_name ?? null, phone ?? null, country ?? null, currency ?? null, withdrawal_pin ?? null, req.user.id]
+      [fullName, phone, country, currency, withdrawalPin, req.user.id]
     );
+
+    if (!updated.rows[0]) {
+      return res.status(404).json({ error: 'User account not found' });
+    }
+
     res.json({ user: updated.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Profile update error:', err);
+    res.status(500).json({ error: err.message || 'Failed to update profile' });
   }
 });
 
+// Trades
 async function handleTrade(req, res) {
   try {
+    await ensureDBReady();
     const { symbol, side, amount, amountUsd, entry_price, price, mode, account_type, accountType, order_type } = req.body;
     const rawMode = (mode || account_type || accountType || 'demo').toLowerCase();
     const tradeMode = rawMode === 'live' ? 'live' : 'demo';
@@ -284,8 +358,10 @@ async function handleTrade(req, res) {
 app.post('/api/trades', auth, handleTrade);
 app.post('/api/trades/execute', auth, handleTrade);
 
+// Deposits
 async function handleDeposit(req, res) {
   try {
+    await ensureDBReady();
     const { amount, method, reference, deposit_type, gift_card_code } = req.body;
     if (!Number(amount) || Number(amount) <= 0) {
       return res.status(400).json({ error: 'Enter a valid deposit amount' });
@@ -311,8 +387,10 @@ async function handleDeposit(req, res) {
 app.post('/api/deposits', auth, handleDeposit);
 app.post('/api/transactions/deposit', auth, handleDeposit);
 
+// Withdrawals
 app.post('/api/withdrawals', auth, async (req, res) => {
   try {
+    await ensureDBReady();
     const { amount, method, wallet_address, paypal_email, account_name, account_number, bank_name, withdrawal_pin } = req.body;
     const numAmt = Number(amount);
     if (!numAmt || numAmt <= 0) return res.status(400).json({ error: 'Enter a valid withdrawal amount' });
@@ -343,8 +421,10 @@ app.post('/api/withdrawals', auth, async (req, res) => {
   }
 });
 
+// KYC
 async function handleKyc(req, res) {
   try {
+    await ensureDBReady();
     const docPath = req.file ? `/uploads/${req.file.filename}` : null;
     await pool.query("UPDATE users SET kyc_status = 'Pending', kyc_doc_path = $1 WHERE id = $2", [docPath, req.user.id]);
     res.json({ status: 'Pending', docPath });
@@ -356,8 +436,10 @@ async function handleKyc(req, res) {
 app.post('/api/kyc', auth, upload.single('document'), handleKyc);
 app.post('/api/kyc/submit', auth, upload.single('frontView'), handleKyc);
 
+// Copy Trading
 async function handleCopyTrade(req, res) {
   try {
+    await ensureDBReady();
     const traderName = req.body.trader_name || req.body.strategistName || 'Strategist';
     const alloc = Number(req.body.allocated_amount || req.body.allocatedUsd || 1000);
     const result = await pool.query(
@@ -377,8 +459,10 @@ async function handleCopyTrade(req, res) {
 app.post('/api/copy', auth, handleCopyTrade);
 app.post('/api/copy-trade/follow', auth, handleCopyTrade);
 
+// Coin Staking
 app.post('/api/stake', auth, async (req, res) => {
   try {
+    await ensureDBReady();
     const { pool_id, coin, amount, apy } = req.body;
     const st = await pool.query(
       'INSERT INTO stakings (user_id, pool_id, coin, amount, apy) VALUES ($1, $2, $3, $4, $5) RETURNING *',
@@ -390,6 +474,7 @@ app.post('/api/stake', auth, async (req, res) => {
   }
 });
 
+// Admin Email & Password Login
 app.post('/api/admin/login', async (req, res) => {
   const email = (req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
@@ -404,6 +489,7 @@ app.post('/api/admin/login', async (req, res) => {
 });
 
 app.get('/api/admin/overview', adminAuth, async (req, res) => {
+  await ensureDBReady();
   const users = await pool.query(`SELECT ${USER_SAFE_FIELDS} FROM users ORDER BY id DESC`);
   const deposits = await pool.query('SELECT d.*, u.email, u.full_name, u.phone FROM deposits d LEFT JOIN users u ON d.user_id = u.id ORDER BY d.created_at DESC');
   const withdrawals = await pool.query('SELECT w.*, u.email, u.full_name, u.phone, u.country, u.account_tier, u.deposit_balance, u.profit_balance FROM withdrawals w LEFT JOIN users u ON w.user_id = u.id ORDER BY w.created_at DESC');
@@ -425,6 +511,7 @@ app.get('/api/admin/overview', adminAuth, async (req, res) => {
 
 app.post('/api/admin/users/:id/update', adminAuth, async (req, res) => {
   try {
+    await ensureDBReady();
     const {
       full_name, phone, email, country, currency,
       deposit_balance, profit_balance, withdrawable_balance, withdrawn_total,
@@ -519,6 +606,7 @@ app.post('/api/admin/users/:id/update', adminAuth, async (req, res) => {
 
 app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
   try {
+    await ensureDBReady();
     await pool.query('DELETE FROM users WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   } catch (err) {
@@ -528,6 +616,7 @@ app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
 
 app.post('/api/admin/users/:id/manual-deposit', adminAuth, async (req, res) => {
   try {
+    await ensureDBReady();
     const amount = Number(req.body.amount || 0);
     const method = req.body.method || 'Bitcoin Deposit';
     if (!amount || amount <= 0) return res.status(400).json({ error: 'Enter a valid deposit amount' });
@@ -553,6 +642,7 @@ app.post('/api/admin/users/:id/manual-deposit', adminAuth, async (req, res) => {
 
 app.post('/api/admin/users/:id/manual-trade', adminAuth, async (req, res) => {
   try {
+    await ensureDBReady();
     const {
       trade_amount, trading_pair, price_pip, order_type, order_side, trade_result
     } = req.body;
@@ -586,6 +676,7 @@ app.post('/api/admin/users/:id/manual-trade', adminAuth, async (req, res) => {
 
 app.post('/api/admin/withdrawals/:id/update', adminAuth, async (req, res) => {
   try {
+    await ensureDBReady();
     const {
       wallet_address, paypal_email, account_name, account_number,
       bank_name, amount, status, method
@@ -622,6 +713,7 @@ app.post('/api/admin/withdrawals/:id/update', adminAuth, async (req, res) => {
 });
 
 app.post('/api/admin/deposits/:id/approve', adminAuth, async (req, res) => {
+  await ensureDBReady();
   const dep = await pool.query("UPDATE deposits SET status = 'approved' WHERE id = $1 RETURNING *", [req.params.id]);
   if (dep.rows[0]) {
     await pool.query(
@@ -633,6 +725,7 @@ app.post('/api/admin/deposits/:id/approve', adminAuth, async (req, res) => {
 });
 
 app.post('/api/admin/kyc/:id', adminAuth, async (req, res) => {
+  await ensureDBReady();
   const isVer = String(req.body.status).toLowerCase() === 'verified';
   await pool.query('UPDATE users SET kyc_status = $1, is_verified = $2 WHERE id = $3', [req.body.status, isVer, req.params.id]);
   res.json({ ok: true });
@@ -640,6 +733,7 @@ app.post('/api/admin/kyc/:id', adminAuth, async (req, res) => {
 
 app.post('/api/admin/pools', adminAuth, async (req, res) => {
   try {
+    await ensureDBReady();
     const { coin, apy, duration_days, min_amount } = req.body;
     const created = await pool.query(
       'INSERT INTO staking_pools (coin, apy, duration_days, min_amount) VALUES ($1, $2, $3, $4) RETURNING *',
@@ -653,6 +747,7 @@ app.post('/api/admin/pools', adminAuth, async (req, res) => {
 
 app.post('/api/admin/settings', adminAuth, async (req, res) => {
   try {
+    await ensureDBReady();
     const entries = Object.entries(req.body || {});
     for (const [k, v] of entries) {
       await pool.query(

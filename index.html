@@ -398,7 +398,10 @@
           </div>
           <label style="font-size:0.8rem; color:var(--muted);">Backend Base URL</label>
           <input type="text" id="apiBaseInput" class="input-dark" />
-          <button class="btn-ghost" style="width:100%;" onclick="saveApiBase()">Save API URL &amp; Sync</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+            <button class="btn-ghost" style="width:100%;" onclick="saveApiBase()">Save API URL</button>
+            <button class="btn-ghost" style="width:100%;" onclick="resetApiBaseToOrigin()">Use Current Host</button>
+          </div>
         </div>
       </section>
 
@@ -757,8 +760,13 @@
   </div>
 
   <script>
-    let API_BASE = localStorage.getItem("jmh_api_base") || window.location.origin;
-    if (API_BASE.startsWith("file:")) API_BASE = "http://localhost:3000";
+    const DEFAULT_ORIGIN =
+      window.location.origin && !window.location.origin.startsWith("file:")
+        ? window.location.origin.replace(/\/+$/, "")
+        : "http://localhost:3000";
+
+    const savedBase = (localStorage.getItem("jmh_api_base") || "").trim().replace(/\/+$/, "");
+    let API_BASE = savedBase && !savedBase.startsWith("file:") ? savedBase : DEFAULT_ORIGIN;
 
     let token = localStorage.getItem("jmh_token") || "";
     let currentUser = null;
@@ -779,10 +787,32 @@
     }
 
     function saveApiBase() {
-      API_BASE = document.getElementById("apiBaseInput").value.trim().replace(/\/+$/, "");
+      API_BASE = document.getElementById("apiBaseInput").value.trim().replace(/\/+$/, "") || DEFAULT_ORIGIN;
       localStorage.setItem("jmh_api_base", API_BASE);
       showToast("Saved API URL: " + API_BASE);
       syncDashboard();
+    }
+
+    function resetApiBaseToOrigin() {
+      API_BASE = DEFAULT_ORIGIN;
+      localStorage.removeItem("jmh_api_base");
+      document.getElementById("apiBaseInput").value = API_BASE;
+      showToast("Reset API URL to " + API_BASE);
+      syncDashboard();
+    }
+
+    async function apiFetch(path, options = {}) {
+      try {
+        return await fetch(`${API_BASE}${path}`, options);
+      } catch (err) {
+        if (API_BASE !== DEFAULT_ORIGIN) {
+          API_BASE = DEFAULT_ORIGIN;
+          localStorage.setItem("jmh_api_base", DEFAULT_ORIGIN);
+          document.getElementById("apiBaseInput").value = DEFAULT_ORIGIN;
+          return await fetch(`${DEFAULT_ORIGIN}${path}`, options);
+        }
+        throw err;
+      }
     }
 
     function authHeaders(extra = {}) {
@@ -845,7 +875,7 @@
     async function handleSignup(e) {
       e.preventDefault();
       try {
-        const res = await fetch(`${API_BASE}/api/register`, {
+        const res = await apiFetch("/api/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -857,8 +887,8 @@
             password: document.getElementById("regPassword").value
           })
         });
-        const data = await res.json();
-        if (!res.ok) return showToast(data.error || "Registration failed");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return showToast(data.error || `Registration failed (${res.status})`);
         token = data.token;
         localStorage.setItem("jmh_token", token);
         currentUser = data.user;
@@ -866,14 +896,14 @@
         showToast("Account created! Opening dashboard...");
         openPortal("dashboard");
       } catch {
-        showToast("Can't communicate with backend. Check that server.js is running.");
+        showToast(`Can't reach backend at ${API_BASE}. Check server & DATABASE_URL.`);
       }
     }
 
     async function handleLogin(e) {
       e.preventDefault();
       try {
-        const res = await fetch(`${API_BASE}/api/login`, {
+        const res = await apiFetch("/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -881,8 +911,8 @@
             password: document.getElementById("loginPassword").value
           })
         });
-        const data = await res.json();
-        if (!res.ok) return showToast(data.error || "Login failed");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return showToast(data.error || `Login failed (${res.status})`);
         token = data.token;
         localStorage.setItem("jmh_token", token);
         currentUser = data.user;
@@ -890,7 +920,7 @@
         showToast("Signed in successfully");
         openPortal("dashboard");
       } catch {
-        showToast("Can't communicate with backend.");
+        showToast(`Can't reach backend at ${API_BASE}.`);
       }
     }
 
@@ -908,7 +938,7 @@
       const accType = document.getElementById("accountTypeSelect").value;
       if (token) {
         try {
-          const res = await fetch(`${API_BASE}/api/me`, { headers: authHeaders() });
+          const res = await apiFetch("/api/me", { headers: authHeaders() });
           if (res.ok) {
             const data = await res.json();
             currentUser = data.user;
@@ -1053,12 +1083,12 @@
 
       if (token) {
         try {
-          const res = await fetch(`${API_BASE}/api/trades`, {
+          const res = await apiFetch("/api/trades", {
             method: "POST",
             headers: authHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ symbol: selectedSym, side, amount, entry_price: prices[selectedSym], mode })
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
           if (!res.ok) return showToast(data.error || "Trade rejected");
           showToast(`${side} ${selectedSym} order filled`);
           syncDashboard();
@@ -1084,12 +1114,12 @@
       if (!amount || amount <= 0) return showToast("Enter a valid trade amount");
 
       try {
-        const res = await fetch(`${API_BASE}/api/trades`, {
+        const res = await apiFetch("/api/trades", {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ symbol, side, amount, entry_price: prices[symbol] || 1, mode, order_type })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) return showToast(data.error || "Trade failed");
         showToast(`${side} ${symbol} executed!`);
         syncDashboard();
@@ -1101,12 +1131,12 @@
     async function followStrategist(trader_name, btn) {
       if (!token) return showToast("Log in first to copy a strategist");
       try {
-        const res = await fetch(`${API_BASE}/api/copy`, {
+        const res = await apiFetch("/api/copy", {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ trader_name, allocated_amount: 1000 })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) return showToast(data.error || "Could not follow strategist");
         if (btn) btn.textContent = "✓ Copying";
         showToast(`Now copying ${trader_name}`);
@@ -1121,7 +1151,7 @@
       const deposit_type = document.getElementById("depositType").value;
       const refVal = document.getElementById("depositRef").value;
       try {
-        const res = await fetch(`${API_BASE}/api/deposits`, {
+        const res = await apiFetch("/api/deposits", {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
@@ -1132,7 +1162,7 @@
             gift_card_code: deposit_type === "giftcard" ? refVal : ""
           })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) return showToast(data.error || "Deposit request failed");
         showToast("Deposit submitted (Pending Approval)");
         e.target.reset();
@@ -1145,7 +1175,7 @@
     async function handleWithdrawal(e) {
       e.preventDefault();
       try {
-        const res = await fetch(`${API_BASE}/api/withdrawals`, {
+        const res = await apiFetch("/api/withdrawals", {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
@@ -1159,7 +1189,7 @@
             withdrawal_pin: document.getElementById("withdrawPin").value
           })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) return showToast(data.error || "Withdrawal failed");
         showToast("Withdrawal request submitted!");
         e.target.reset();
@@ -1180,12 +1210,12 @@
       formData.append("document", fileInput.files[0]);
 
       try {
-        const res = await fetch(`${API_BASE}/api/kyc`, {
+        const res = await apiFetch("/api/kyc", {
           method: "POST",
           headers: authHeaders(),
           body: formData
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) return showToast(data.error || "KYC upload failed");
         showToast("KYC submitted — Status: Pending");
         syncDashboard();
@@ -1197,7 +1227,7 @@
     async function handleProfileUpdate(e) {
       e.preventDefault();
       try {
-        const res = await fetch(`${API_BASE}/api/me/profile`, {
+        const res = await apiFetch("/api/me/profile", {
           method: "PUT",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
@@ -1208,12 +1238,12 @@
             withdrawal_pin: document.getElementById("profPin").value
           })
         });
-        const data = await res.json();
-        if (!res.ok) return showToast(data.error || "Failed to update profile");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return showToast(data.error || `Failed to update profile (${res.status})`);
         showToast("Profile updated!");
         syncDashboard();
       } catch {
-        showToast("Backend unreachable");
+        showToast(`Can't reach backend at ${API_BASE}. Check server & DATABASE_URL.`);
       }
     }
 
@@ -1222,7 +1252,7 @@
       const idx = Number(document.getElementById("stakePoolSelect").value || 0);
       const chosen = availablePools[idx] || { id: null, coin: "USDT", apy: 15 };
       try {
-        const res = await fetch(`${API_BASE}/api/stake`, {
+        const res = await apiFetch("/api/stake", {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
@@ -1232,7 +1262,7 @@
             amount: Number(document.getElementById("stakeAmount").value)
           })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) return showToast(data.error || "Staking failed");
         showToast(`Staked ${chosen.coin}!`);
         e.target.reset();
