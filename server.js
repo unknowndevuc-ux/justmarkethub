@@ -18,14 +18,20 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 const upload = multer({ dest: 'uploads/' });
 
-const connectionString = process.env.DATABASE_URL;
+const REQUIRED_ENV_KEYS = ['DATABASE_URL', 'JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD'];
+
+function getMissingEnvVars() {
+  return REQUIRED_ENV_KEYS.filter((k) => !process.env[k] || !String(process.env[k]).trim());
+}
+
+const connectionString = (process.env.DATABASE_URL || '').trim();
 const needsSsl =
   Boolean(connectionString) &&
   !/localhost|127\.0\.0\.1/.test(connectionString) &&
   !/sslmode=disable/i.test(connectionString);
 
 const pool = new Pool({
-  connectionString,
+  connectionString: connectionString || undefined,
   ssl: needsSsl ? { rejectUnauthorized: false } : false
 });
 
@@ -34,8 +40,9 @@ let dbInitPromise = null;
 let lastDbError = null;
 
 async function initDB() {
-  if (!process.env.DATABASE_URL) {
-    lastDbError = 'DATABASE_URL environment variable is not set';
+  const missing = getMissingEnvVars();
+  if (missing.includes('DATABASE_URL')) {
+    lastDbError = `Environment variables not set: missing ${missing.join(', ')}`;
     throw new Error(lastDbError);
   }
 
@@ -137,9 +144,9 @@ async function ensureDBReady() {
 
 ensureDBReady().catch(() => {});
 
-const JWT_SECRET = process.env.JWT_SECRET || 'justmarkethub_secret';
+const JWT_SECRET = (process.env.JWT_SECRET || 'justmarkethub_secret').trim();
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'support@justmarkethub.com').trim().toLowerCase();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || 'admin123');
 
 function auth(req, res, next) {
   const token = (req.headers.authorization || '').replace('Bearer ', '').trim();
@@ -173,12 +180,13 @@ const USER_SAFE_FIELDS = `
 `;
 
 app.get('/api/health', async (req, res) => {
+  const missingEnv = getMissingEnvVars();
   try {
     await ensureDBReady();
     await pool.query('SELECT 1');
-    res.json({ ok: true, dbReady: true });
+    res.json({ ok: true, dbReady: true, missingEnv });
   } catch (err) {
-    res.status(500).json({ ok: false, dbReady: false, error: err.message });
+    res.status(500).json({ ok: false, dbReady: false, missingEnv, error: err.message });
   }
 });
 
